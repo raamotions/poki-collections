@@ -20,78 +20,112 @@
       </div>
       <button type="button" id="btnInstall" class="btn btn-light" hidden>Pasang aplikasi</button>
     </div>
+    <nav class="wrap tabs">
+      <button type="button" class="btn tab" data-view="hitung" aria-current="page">Kalkulator</button>
+      <button type="button" class="btn tab" data-view="data">Data Produk</button>
+      <button type="button" class="btn tab" data-view="rules">Rules</button>
+    </nav>
   </header>
 
   <main class="wrap">
-    <section class="card">
-      <h2>1. Biaya pengiriman</h2>
-      <div class="grid">
-        <label>Biaya forwarder (Rp)
-          <input id="forwarder" inputmode="decimal" placeholder="6.000.000">
-        </label>
-        <label class="wide">Forwarder dibagi berdasarkan
-          <select id="metode">
-            <option value="cbm">Volume / CBM (disarankan)</option>
-            <option value="qty">Jumlah pcs</option>
-            <option value="nilai">Nilai barang</option>
-          </select>
-        </label>
-        <label>Biaya lain: pajak, izin, kirim lokal (Rp)
-          <input id="biayaLain" inputmode="decimal" placeholder="0">
-        </label>
-        <label>Mata uang harga barang
-          <select id="mataUang">
-            <option value="IDR">Rupiah (Rp)</option>
-            <option value="CNY">Yuan China (¥)</option>
-          </select>
-        </label>
-        <label id="wrapKurs" hidden>Kurs 1 Yuan = Rp
-          <input id="kurs" inputmode="decimal" placeholder="isi kurs hari ini">
-        </label>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-head">
-        <h2>2. Daftar barang</h2>
-        <button type="button" id="btnContoh" class="btn btn-ghost">Isi contoh</button>
-      </div>
-      <div id="daftar"></div>
-      <button type="button" id="btnTambah" class="btn btn-primary btn-block">+ Tambah barang</button>
-    </section>
-
-    <section class="card">
-      <h2>3. Pengaturan harga jual</h2>
-      <div class="grid">
-        <label>Potongan marketplace / komisi (%)
-          <input id="fee" inputmode="decimal" value="10">
-        </label>
-        <label>Margin Hemat (%)
-          <input id="mHemat" inputmode="decimal" value="20">
-        </label>
-        <label>Margin Ideal (%)
-          <input id="mIdeal" inputmode="decimal" value="30">
-        </label>
-        <label>Margin Premium (%)
-          <input id="mPremium" inputmode="decimal" value="40">
-        </label>
-      </div>
-      <p class="hint">Margin dihitung dari harga jual, setelah potongan marketplace. Sesuaikan potongan dengan toko Anda (isi 0 jika jual langsung).</p>
-    </section>
-
-    <section class="card" aria-live="polite">
-      <h2>4. Hasil HPP</h2>
-      <p id="pesan" class="notice"></p>
-      <div id="hasil" hidden>
-        <div class="stats" id="ringkasan"></div>
-        <div id="hasilBarang"></div>
-        <div class="actions">
-          <button type="button" id="btnCsv" class="btn btn-primary">Unduh Excel (CSV)</button>
-          <button type="button" id="btnCetak" class="btn btn-ghost">Cetak / simpan PDF</button>
-          <button type="button" id="btnReset" class="btn btn-danger">Hapus semua</button>
+    <div id="view-hitung" class="view">
+      <section class="card">
+        <h2>1. Biaya pengiriman</h2>
+        <div class="grid">
+          <label class="wide">Nama grup / pengiriman
+            <input id="namaGrup" placeholder="mis. Kiriman Januari">
+          </label>
+          <label>Biaya forwarder
+            <input id="forwarder" class="uang" inputmode="decimal" placeholder="Rp 6.000.000">
+          </label>
+          <label class="wide">Forwarder dibagi berdasarkan
+            <select id="metode">
+              <option value="cbm">Volume / CBM (disarankan)</option>
+              <option value="qty">Jumlah pcs</option>
+              <option value="nilai">Nilai barang</option>
+            </select>
+          </label>
+          <label>Biaya lain: pajak, izin, kirim lokal
+            <input id="biayaLain" class="uang" inputmode="decimal" placeholder="Rp 0">
+          </label>
+          <label>Mata uang harga barang
+            <select id="mataUang">
+              <option value="IDR">Rupiah (Rp)</option>
+              <option value="CNY">Yuan China (¥)</option>
+            </select>
+          </label>
+          <label id="wrapKurs" hidden>Kurs 1 Yuan
+            <input id="kurs" class="uang" inputmode="decimal" placeholder="Rp 2.250">
+          </label>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>2. Daftar barang</h2>
+          <button type="button" id="btnContoh" class="btn btn-ghost">Isi contoh</button>
+        </div>
+        <div id="daftar"></div>
+        <button type="button" id="btnTambah" class="btn btn-primary btn-block">+ Tambah barang</button>
+      </section>
+
+      <section class="card">
+        <h2>3. Marketplace</h2>
+        <div class="grid">
+          <label class="wide">Uang dapat per pcs (untung bersih)
+            <input id="uangDapat" class="uang" inputmode="decimal" placeholder="Rp 5.000">
+          </label>
+        </div>
+        <p class="hint">Harga jual dihitung mundur: harga barang + forwarder + biaya lain = HPP, lalu ditambah uang dapat dan biaya marketplace. Biaya Shopee &amp; TikTok diatur di menu Rules.</p>
+      </section>
+
+      <section class="card" aria-live="polite">
+        <h2>4. Hasil HPP</h2>
+        <p id="pesan" class="notice"></p>
+        <div id="hasil" hidden>
+          <div class="stats" id="ringkasan"></div>
+          <div id="hasilBarang"></div>
+          <div class="actions">
+            <button type="button" id="btnSubmit" class="btn btn-primary">Simpan ke Data Produk</button>
+            <button type="button" id="btnCsv" class="btn btn-ghost">Unduh Excel (CSV)</button>
+            <button type="button" id="btnCetak" class="btn btn-ghost">Cetak / simpan PDF</button>
+            <button type="button" id="btnReset" class="btn btn-danger">Hapus semua</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="view-data" class="view" hidden>
+      <section class="card">
+        <h2>Data Produk</h2>
+        <div id="dataList"></div>
+      </section>
+    </div>
+
+    <div id="view-rules" class="view" hidden>
+      <section class="card">
+        <h2>Rules biaya marketplace</h2>
+        <div class="rules">
+          <fieldset class="item">
+            <strong>Shopee</strong>
+            <div class="grid">
+              <label>Biaya admin (%) <input id="r-shopee-komisi" inputmode="decimal"></label>
+              <label>Biaya layanan (%) <input id="r-shopee-layanan" inputmode="decimal"></label>
+              <label>Biaya per pesanan <input id="r-shopee-tetap" class="uang" inputmode="decimal"></label>
+            </div>
+          </fieldset>
+          <fieldset class="item">
+            <strong>TikTok Shop</strong>
+            <div class="grid">
+              <label>Komisi (%) <input id="r-tiktok-komisi" inputmode="decimal"></label>
+              <label>Biaya layanan (%) <input id="r-tiktok-layanan" inputmode="decimal"></label>
+              <label>Biaya per pesanan <input id="r-tiktok-tetap" class="uang" inputmode="decimal"></label>
+            </div>
+          </fieldset>
+        </div>
+        <p class="hint">Tersimpan otomatis. Cek tarif terbaru di Seller Centre masing-masing, karena berbeda per kategori dan program.</p>
+      </section>
+    </div>
   </main>
 
   <footer class="wrap">Data tersimpan hanya di perangkat ini · Poki Collections</footer>
@@ -105,15 +139,15 @@
       <div class="grid">
         <label class="wide">Nama barang <input data-k="nama" placeholder="mis. Snack anjing"></label>
         <label class="wide">Kategori
-          <select data-k="kategori"><option>Makanan Anjing</option><option>Aksesoris Anjing</option></select>
+          <span class="row"><select data-k="kategori"></select><button type="button" class="btn btn-ghost btn-small tambahKat" title="Tambah kategori" aria-label="Tambah kategori">+</button></span>
         </label>
-        <label>Harga China per pcs <input data-k="harga" inputmode="decimal"></label>
+        <label>Harga <input data-k="harga" class="uang" inputmode="decimal"></label>
         <label>Jumlah pesan (pcs) <input data-k="qty" inputmode="numeric"></label>
         <label>Isi per dus (pcs) <input data-k="isi" inputmode="numeric"></label>
         <label>Panjang dus (cm) <input data-k="p" inputmode="decimal"></label>
         <label>Lebar dus (cm) <input data-k="l" inputmode="decimal"></label>
         <label>Tinggi dus (cm) <input data-k="t" inputmode="decimal"></label>
-        <label>Harga pasar/pesaing (opsional) <input data-k="pasar" inputmode="decimal"></label>
+        <label>Harga pasar/pesaing (opsional) <input data-k="pasar" class="uang" inputmode="decimal"></label>
       </div>
     </fieldset>
   </template>

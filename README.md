@@ -18,7 +18,8 @@ Data HP dan laptop tersimpan terpisah (tidak tersinkron).
     Forwarder/pcs   = forwarder × porsi / qty
     Biaya lain/pcs  = biaya lain × (modal barang / total modal) / qty
     HPP/pcs         = harga beli + forwarder/pcs + biaya lain/pcs
-    Harga jual      = HPP / (1 − margin − potongan), dibulatkan ke atas
+    Harga jual      = (HPP + uang dapat + biaya per pesanan) / (1 − admin% − layanan%),
+                      dibulatkan ke atas (tarif Shopee/TikTok diatur di menu Rules)
                       (kelipatan Rp100, atau Rp500 mulai Rp10.000)
 
 ## Contoh (forwarder Rp6.000.000)

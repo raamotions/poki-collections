@@ -63,3 +63,18 @@ footer{text-align:center;font-size:.8rem;color:var(--muted);padding-top:4px;padd
   button,.actions,.hint,footer{display:none!important}
   .card,.result{box-shadow:none;break-inside:avoid}
 }
+/* menu, kategori, data produk */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.tab{background:#ffffff2e;color:#fff;padding:8px 16px}
+.tab[aria-current]{background:#fff;color:var(--orange-dark)}
+.row{display:flex;gap:6px}.row select{flex:1;min-width:0}.row .btn{font-size:1.1rem;padding:0 14px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.rules .item strong{display:block;margin-bottom:8px;color:var(--orange-dark)}
+.table-wrap{overflow-x:auto;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{padding:6px 8px;border-bottom:1px dotted var(--line);text-align:right;white-space:nowrap}
+th{color:var(--muted)}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+summary{cursor:pointer;font-weight:700}
+summary small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
+@media print{.tabs{display:none!important}}
