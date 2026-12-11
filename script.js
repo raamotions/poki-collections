@@ -63,7 +63,7 @@ function hitung(barang, opsi) {
       : r.cbm / tCbm;
     r.porsi = porsi;
     r.ongkir = opsi.forwarder * porsi;
-    r.lain = opsi.biayaLain * (r.modal / tModal);
+    r.lain = (opsi.biayaLain || 0) * (r.modal / tModal);
     r.totalHpp = r.modal + r.ongkir + r.lain;
     r.hpp = r.totalHpp / r.qty;
   });
@@ -78,7 +78,7 @@ if (typeof module !== 'undefined') module.exports = { angka, bulatkan, ongkirBer
 if (typeof document !== 'undefined') {
   const KUNCI = 'poki-hpp-v1', K_RULES = 'poki-rules-v2', K_KAT = 'poki-kategori', K_DATA = 'poki-data';
   const $ = id => document.getElementById(id);
-  const OPSI = ['namaGrup', 'forwarder', 'metode', 'biayaLain', 'mataUang', 'kurs', 'uangDapat', 'tokoTiktok', 'tokoShopee'];
+  const OPSI = ['namaGrup', 'forwarder', 'metode', 'mataUang', 'kurs', 'uangDapat'];
   const MP = [['tiktok', 'TikTok'], ['shopee', 'Shopee'], ['langsung', 'Jual langsung']];
   const NAMA = Object.fromEntries(MP);
   const JI = Object.fromEntries(MP.map(([k], i) => [k, i]));
@@ -100,6 +100,7 @@ if (typeof document !== 'undefined') {
 
   const bawaan = Object.fromEntries(OPSI.map(id => [id, $(id).value]));
   let terakhir = null, opsiTerakhir = null, mpRules = 'tiktok';
+  const terbuka = new Set();
 
   const baca = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
   const tulis = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* mode privat */ } };
@@ -150,10 +151,12 @@ if (typeof document !== 'undefined') {
     sel.value = nilai || kategori[0];
   }
 
-  // Pilihan toko di Kalkulator mengikuti daftar toko di Rules
+  // Sinkronisasi daftar toko bila dropdown tersedia di DOM
   function isiTokoSel() {
     for (const [k, id] of [['tiktok', 'tokoTiktok'], ['shopee', 'tokoShopee']]) {
-      const sel = $(id), lama = sel.value, daftar = rules[k].toko;
+      const sel = $(id);
+      if (!sel) continue;
+      const lama = sel.value, daftar = rules[k].toko;
       sel.innerHTML = '<option value="">Tanpa cashback (toko belum dipilih)</option>' +
         daftar.map(t => `<option value="${esc(t.id)}">${esc(t.nama || '(tanpa nama)')}${t.cashback ? ' · Cashback' : ''}</option>`).join('');
       sel.value = daftar.some(t => t.id === lama) ? lama : '';
@@ -222,7 +225,6 @@ if (typeof document !== 'undefined') {
       if (!Number.isInteger(b.qty) || !Number.isInteger(b.isi)) return n + 'jumlah pesan dan isi per dus harus bilangan bulat.';
     }
     if (!(opsi.forwarder >= 0) || $('forwarder').value.trim() === '') return 'Isi biaya forwarder (boleh 0).';
-    if (!(opsi.biayaLain >= 0)) return 'Biaya lain tidak boleh minus.';
     if (opsi.mataUang === 'CNY' && !(opsi.kurs > 0)) return 'Isi kurs Yuan ke Rupiah.';
     if (!(opsi.dapat >= 0)) return 'Uang dapat tidak boleh minus.';
     return '';
@@ -233,10 +235,10 @@ if (typeof document !== 'undefined') {
     simpan();
 
     const opsi = {
-      forwarder: angka($('forwarder').value), biayaLain: angka($('biayaLain').value),
+      forwarder: angka($('forwarder').value), biayaLain: 0,
       metode: $('metode').value, mataUang: $('mataUang').value, kurs: angka($('kurs').value),
       dapat: angka($('uangDapat').value),
-      toko: { tiktok: $('tokoTiktok').value, shopee: $('tokoShopee').value }
+      toko: { tiktok: '', shopee: '' }
     };
     const barang = bacaForm()
       .map((b, i) => ({
@@ -258,7 +260,7 @@ if (typeof document !== 'undefined') {
 
     $('ringkasan').innerHTML = [
       ['Total modal barang', rp(h.tModal)],
-      ['Forwarder + biaya lain', rp(opsi.forwarder + opsi.biayaLain)],
+      ['Biaya forwarder', rp(opsi.forwarder)],
       ['Total modal sampai gudang', rp(h.grand)],
       ['Total dus / volume', `${num(h.tDus)} dus · ${num(h.tCbm, 3)} m³`]
     ].map(([a, b]) => `<div class="stat">${a}<b>${b}</b></div>`).join('');
@@ -289,6 +291,8 @@ if (typeof document !== 'undefined') {
   }
 
   function kartu(r, opsi) {
+    const key = `${r.no}::${r.nama}::${r.kategori}`;
+    const isOpen = terbuka.has(key);
     const catatan = [];
     if (r.sisaDus) catatan.push(`Dus terakhir tidak penuh (isi ${num(r.isi - r.sisaDus)} pcs). Volume dihitung ${num(r.dus)} dus utuh. Kalau supplier hanya menjual per dus penuh, pesan ${num(r.dus * r.isi)} pcs.`);
     if (r.berat > BERAT.length) catatan.push(`Berat ${num(r.berat, 2)} kg melebihi tabel pengiriman (${BERAT.length} kg). Dipakai tarif baris terakhir, cek tarif aslinya di Seller Centre.`);
@@ -301,7 +305,6 @@ if (typeof document !== 'undefined') {
     const baris = [
       ['Harga beli per pcs', rp2(r.hargaRp)],
       ['Forwarder per pcs', rp2(r.ongkir / r.qty)],
-      ['Biaya lain per pcs', rp2(r.lain / r.qty)],
       ['Porsi forwarder', `${num(r.porsi * 100, 2)}% · ${rp(r.ongkir)}`],
       ['Jumlah dus', `${num(r.dus)} dus`],
       ['Volume', `${num(r.cbm, 4)} m³`],
@@ -309,12 +312,19 @@ if (typeof document !== 'undefined') {
       ['Uang dapat jika habis (Shopee)', rp(r.jual[JI.shopee].dapat * r.qty)]
     ].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
 
-    return `<article class="result">
-      <h3>${esc(r.nama)} <span class="tag">${esc(r.kategori)}</span></h3>
-      <div class="hpp">HPP per pcs <b>${rp(r.hpp)}</b></div>
-      <dl class="detail">${baris}</dl>
-      <div class="channels">${r.jual.map((j, i) => kanal(j, i, r, opsi)).join('')}</div>
-      ${catatan.map(c => `<p class="warn">${c}</p>`).join('')}
+    return `<article class="result" data-hpp-key="${esc(key)}">
+      <div class="hpp-head">
+        <button type="button" class="hpp-toggle" aria-expanded="${isOpen ? 'true' : 'false'}" title="${isOpen ? 'Minimize keterangan produk' : 'Tampilkan keterangan produk'}">
+          <span class="arrow">${isOpen ? '▾' : '▸'}</span>
+          <h3>${esc(r.nama)} - ${esc(r.kategori)}</h3>
+        </button>
+        <div class="hpp-inline">HPP per pcs <b>${rp(r.hpp)}</b></div>
+      </div>
+      <div class="hpp-body"${isOpen ? '' : ' hidden'}>
+        <dl class="detail">${baris}</dl>
+        <div class="channels">${r.jual.map((j, i) => kanal(j, i, r, opsi)).join('')}</div>
+        ${catatan.map(c => `<p class="warn">${c}</p>`).join('')}
+      </div>
     </article>`;
   }
 
@@ -452,6 +462,26 @@ if (typeof document !== 'undefined') {
     formatSemua();
     perbarui();
   }
+
+  $('hasilBarang').addEventListener('click', e => {
+    const head = e.target.closest('.hpp-head');
+    if (!head) return;
+    const card = head.closest('[data-hpp-key]');
+    const key = card?.dataset.hpp-key ?? card?.getAttribute('data-hpp-key');
+    if (!key) return;
+    if (terbuka.has(key)) terbuka.delete(key);
+    else terbuka.add(key);
+    const isOpen = terbuka.has(key);
+    const body = card.querySelector('.hpp-body');
+    const btn = card.querySelector('.hpp-toggle');
+    const arrow = card.querySelector('.arrow');
+    if (body) body.hidden = !isOpen;
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(isOpen));
+      btn.title = isOpen ? 'Minimize keterangan produk' : 'Tampilkan keterangan produk';
+    }
+    if (arrow) arrow.textContent = isOpen ? '▾' : '▸';
+  });
 
   document.querySelector('main').addEventListener('input', e => {
     const t = e.target;

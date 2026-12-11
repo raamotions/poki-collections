@@ -45,9 +45,6 @@
               <option value="nilai">Nilai barang</option>
             </select>
           </label>
-          <label>Biaya lain: pajak, izin, kirim lokal
-            <input id="biayaLain" class="uang" inputmode="decimal" placeholder="Rp 0">
-          </label>
           <label>Mata uang harga barang
             <select id="mataUang">
               <option value="IDR">Rupiah (Rp)</option>
@@ -75,14 +72,8 @@
           <label class="wide">Uang dapat per pcs (untung bersih)
             <input id="uangDapat" class="uang" inputmode="decimal" placeholder="Rp 5.000">
           </label>
-          <label class="wide">Toko TikTok
-            <select id="tokoTiktok"></select>
-          </label>
-          <label class="wide">Toko Shopee
-            <select id="tokoShopee"></select>
-          </label>
         </div>
-        <p class="hint">Harga jual dihitung mundur: HPP + uang dapat + semua beban marketplace. Persentase biaya, kemasan, tarif pengiriman per berat, dan daftar toko (cashback atau tidak) diatur di menu Rules.</p>
+        <p class="hint">Harga jual dihitung mundur: HPP + uang dapat + semua beban marketplace. Persentase biaya, kemasan, tarif pengiriman per berat, dan daftar toko diatur di menu Rules.</p>
       </section>
 
       <section class="card" aria-live="polite">
@@ -138,10 +129,15 @@
         <label>Jumlah pesan (pcs) <input data-k="qty" inputmode="numeric"></label>
         <label>Isi per dus (pcs) <input data-k="isi" inputmode="numeric"></label>
         <label>Berat per pcs (kg) <input data-k="berat" inputmode="decimal" placeholder="mis. 0,5"></label>
-        <label>Panjang dus (cm) <input data-k="p" inputmode="decimal"></label>
-        <label>Lebar dus (cm) <input data-k="l" inputmode="decimal"></label>
-        <label>Tinggi dus (cm) <input data-k="t" inputmode="decimal"></label>
-        <label>Harga pasar/pesaing (opsional) <input data-k="pasar" class="uang" inputmode="decimal"></label>
+        <div class="dim-box">
+          <span class="dim-title">Dimensi dus (P × L × T, cm)</span>
+          <div class="dim-grid">
+            <label>Panjang (P) <input data-k="p" inputmode="decimal" placeholder="cm"></label>
+            <label>Lebar (L) <input data-k="l" inputmode="decimal" placeholder="cm"></label>
+            <label>Tinggi (T) <input data-k="t" inputmode="decimal" placeholder="cm"></label>
+          </div>
+        </div>
+        <label class="wide">Harga pasar/pesaing (opsional) <input data-k="pasar" class="uang" inputmode="decimal"></label>
       </div>
     </fieldset>
   </template>
