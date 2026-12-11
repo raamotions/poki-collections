@@ -467,7 +467,7 @@ if (typeof document !== 'undefined') {
     const head = e.target.closest('.hpp-head');
     if (!head) return;
     const card = head.closest('[data-hpp-key]');
-    const key = card?.dataset.hpp-key ?? card?.getAttribute('data-hpp-key');
+    const key = card?.dataset.hppKey;
     if (!key) return;
     if (terbuka.has(key)) terbuka.delete(key);
     else terbuka.add(key);
