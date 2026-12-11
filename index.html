@@ -22,7 +22,6 @@
     </div>
     <nav class="wrap tabs">
       <button type="button" class="btn tab" data-view="hitung" aria-current="page">Kalkulator</button>
-      <button type="button" class="btn tab" data-view="harga">Hitung Harga</button>
       <button type="button" class="btn tab" data-view="data">Data Produk</button>
       <button type="button" class="btn tab" data-view="rules">Rules</button>
     </nav>
@@ -76,8 +75,14 @@
           <label class="wide">Uang dapat per pcs (untung bersih)
             <input id="uangDapat" class="uang" inputmode="decimal" placeholder="Rp 5.000">
           </label>
+          <label class="wide">Toko TikTok
+            <select id="tokoTiktok"></select>
+          </label>
+          <label class="wide">Toko Shopee
+            <select id="tokoShopee"></select>
+          </label>
         </div>
-        <p class="hint">Harga jual dihitung mundur: harga barang + forwarder + biaya lain = HPP, lalu ditambah uang dapat dan biaya marketplace. Biaya Shopee &amp; TikTok diatur di menu Rules.</p>
+        <p class="hint">Harga jual dihitung mundur: HPP + uang dapat + semua beban marketplace. Persentase biaya, kemasan, tarif pengiriman per berat, dan daftar toko (cashback atau tidak) diatur di menu Rules.</p>
       </section>
 
       <section class="card" aria-live="polite">
@@ -96,125 +101,21 @@
       </section>
     </div>
 
-    <div id="view-harga" class="view" hidden>
-      <section class="card hcard">
-        <div class="mp-tabs">
-          <button type="button" class="btn mp" data-mp="tiktok" aria-pressed="true">TikTok</button>
-          <button type="button" class="btn mp" data-mp="shopee" aria-pressed="false">Shopee</button>
-        </div>
-        <div class="hgrid">
-          <label class="c6">Nama Toko
-            <span class="row"><select id="h-toko"></select><button type="button" id="h-tambahToko" class="btn btn-ghost btn-small" title="Tambah toko" aria-label="Tambah toko">+</button></span>
-          </label>
-          <label class="c4">Nama Produk
-            <input id="h-produk" list="h-produkList" placeholder="Cari produk..." autocomplete="off">
-            <datalist id="h-produkList"></datalist>
-          </label>
-          <label class="c2">HPP per pcs
-            <span class="fld"><i>Rp.</i><input id="h-hpp" class="rupiah" inputmode="numeric" placeholder="0"></span>
-          </label>
-          <label class="c3">Variasi (opsional)
-            <input id="h-variasi" placeholder="mis. Rasa ayam">
-          </label>
-          <label class="c3">Berat per pcs
-            <span class="fld"><input id="h-berat" inputmode="decimal" placeholder="0"><i>Kg</i></span>
-          </label>
-
-          <label class="c2">Biaya Admin
-            <span class="fld"><input id="h-admin" inputmode="decimal"><i>%</i></span>
-          </label>
-          <label class="c2">Biaya Ongkir
-            <span class="fld"><input id="h-ongkir" inputmode="decimal"><i>%</i></span>
-          </label>
-          <label class="c2">Affiliasi
-            <span class="fld"><input id="h-aff" inputmode="decimal"><i>%</i></span>
-          </label>
-
-          <label class="c2">Biaya Kemasan
-            <span class="fld"><i>Rp.</i><input id="h-kemasan" class="rupiah" inputmode="numeric" placeholder="0"></span>
-          </label>
-          <label class="c2">Pengiriman
-            <span class="fld ro"><i>Rp.</i><input id="h-kirim" readonly tabindex="-1" placeholder="0"></span>
-          </label>
-          <label class="c2">ROI
-            <span class="fld"><input id="h-roi" inputmode="decimal" placeholder="0"><i>%</i></span>
-          </label>
-
-          <label class="c2">Minimum Pemesanan
-            <span class="fld hl ctr"><input id="h-min" inputmode="numeric" placeholder="1"></span>
-          </label>
-          <label class="c2">Uang Diinginkan
-            <span class="fld hl"><i>Rp.</i><input id="h-uang" class="rupiah" inputmode="numeric" placeholder="0"></span>
-          </label>
-          <label class="c2">Campaign
-            <span class="fld"><input id="h-camp" inputmode="decimal" placeholder="0"><i>%</i></span>
-          </label>
-
-          <div class="c6 hlabel">Harga Jual</div>
-          <div class="c6 hjual" id="h-box" role="button" tabindex="0" aria-live="polite">
-            <b id="h-harga">-</b>
-            <small id="h-salin">Klik untuk menyalin</small>
-            <span class="info" id="h-info"></span>
-          </div>
-        </div>
-
-        <div class="hcb">
-          <label><input type="checkbox" id="h-cbPct"> Additional (%)</label>
-          <label><input type="checkbox" id="h-cbRp"> Additional Rp.</label>
-          <label><input type="checkbox" id="h-cbAdj"> Adjustment</label>
-        </div>
-        <div class="hgrid">
-          <label class="c2" id="h-exPct" hidden>Additional (%)
-            <span class="fld"><input id="h-addPct" inputmode="decimal" placeholder="0"><i>%</i></span>
-          </label>
-          <label class="c2" id="h-exRp" hidden>Additional Rp.
-            <span class="fld"><i>Rp.</i><input id="h-addRp" class="rupiah" inputmode="numeric" placeholder="0"></span>
-          </label>
-          <label class="c2" id="h-exAdj" hidden>Adjustment (+/-)
-            <span class="fld"><i>Rp.</i><input id="h-adj" class="rupiah" data-neg="1" inputmode="text" placeholder="0"></span>
-          </label>
-        </div>
-
-        <p id="h-pesan" class="notice"></p>
-        <button type="button" id="btnHSubmit" class="btn btn-primary btn-block">Submit</button>
-        <p class="hint">Kemasan, pengiriman, dan uang diinginkan dihitung per pesanan lalu dibagi Minimum Pemesanan. Pengiriman = berat × minimum pesan (dibulatkan ke atas, per kg) × tarif kirim per kg di menu Rules.</p>
-      </section>
-    </div>
-
     <div id="view-data" class="view" hidden>
       <section class="card">
         <h2>Data Produk</h2>
         <div id="dataList"></div>
       </section>
-      <section class="card">
-        <h2>Riwayat Hitung Harga</h2>
-        <div id="hargaList"></div>
-      </section>
     </div>
 
     <div id="view-rules" class="view" hidden>
-      <section class="card">
-        <h2>Rules biaya marketplace</h2>
-        <div class="rules">
-          <fieldset class="item">
-            <strong>Shopee</strong>
-            <div class="grid">
-              <label>Biaya admin (%) <input id="r-shopee-komisi" inputmode="decimal"></label>
-              <label>Biaya layanan (%) <input id="r-shopee-layanan" inputmode="decimal"></label>
-              <label>Biaya per pesanan <input id="r-shopee-tetap" class="uang" inputmode="decimal"></label>
-              <label>Tarif kirim per kg <input id="r-shopee-kirimKg" class="uang" inputmode="decimal"></label>
-            </div>
-          </fieldset>
-          <fieldset class="item">
-            <strong>TikTok Shop</strong>
-            <div class="grid">
-              <label>Komisi (%) <input id="r-tiktok-komisi" inputmode="decimal"></label>
-              <label>Biaya layanan (%) <input id="r-tiktok-layanan" inputmode="decimal"></label>
-              <label>Biaya per pesanan <input id="r-tiktok-tetap" class="uang" inputmode="decimal"></label>
-              <label>Tarif kirim per kg <input id="r-tiktok-kirimKg" class="uang" inputmode="decimal"></label>
-            </div>
-          </fieldset>
+      <section class="card hcard">
+        <div class="mp-tabs">
+          <button type="button" class="btn mp" data-mp="tiktok" aria-pressed="true">TikTok</button>
+          <button type="button" class="btn mp" data-mp="shopee" aria-pressed="false">Shopee</button>
+          <button type="button" class="btn mp" data-mp="langsung" aria-pressed="false">Jual Langsung</button>
         </div>
+        <div id="rulesBody"></div>
         <p class="hint">Tersimpan otomatis. Cek tarif terbaru di Seller Centre masing-masing, karena berbeda per kategori dan program.</p>
       </section>
     </div>
@@ -236,6 +137,7 @@
         <label>Harga <input data-k="harga" class="uang" inputmode="decimal"></label>
         <label>Jumlah pesan (pcs) <input data-k="qty" inputmode="numeric"></label>
         <label>Isi per dus (pcs) <input data-k="isi" inputmode="numeric"></label>
+        <label>Berat per pcs (kg) <input data-k="berat" inputmode="decimal" placeholder="mis. 0,5"></label>
         <label>Panjang dus (cm) <input data-k="p" inputmode="decimal"></label>
         <label>Lebar dus (cm) <input data-k="l" inputmode="decimal"></label>
         <label>Tinggi dus (cm) <input data-k="t" inputmode="decimal"></label>

@@ -42,19 +42,12 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f9731655;border
 .detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 22px;margin:0 0 10px;font-size:.87rem}
 .detail div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted var(--line);padding:4px 0}
 .detail dt{color:var(--muted)}.detail dd{margin:0;font-weight:700;text-align:right}
-.prices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.price{border:1.5px solid var(--line);border-radius:13px;padding:9px;text-align:center;font-size:.75rem;color:var(--muted)}
-.price b{display:block;font-size:1.08rem;color:var(--ink)}
-.price span{display:block;color:var(--green);font-weight:700}
-.price.best{background:var(--orange-dark);border-color:var(--orange-dark);color:#fff}
-.price.best b,.price.best span{color:#fff}
 .warn{font-size:.83rem;background:#fef3c7;border-radius:10px;padding:8px 10px;margin:8px 0 0}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 footer{text-align:center;font-size:.8rem;color:var(--muted);padding-top:4px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 @media (max-width:480px){
   .grid{grid-template-columns:1fr 1fr}
   .card{padding:14px}
-  .prices{grid-template-columns:1fr}
   .actions .btn{flex:1 1 100%}
 }
 @media print{
@@ -78,34 +71,42 @@ th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
 summary{cursor:pointer;font-weight:700}
 summary small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
 @media print{.tabs{display:none!important}}
-/* hitung harga (gaya form marketplace) */
-.hcard{max-width:600px;margin-left:auto;margin-right:auto}
-.mp-tabs{display:flex;gap:10px;margin-bottom:18px}
-.mp{background:var(--peach);color:var(--orange-dark);padding:9px 26px}
+/* rincian beban per marketplace */
+.channels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kanal{border:1.5px solid var(--line);border-radius:14px;padding:12px;background:#fffdfa;min-width:0}
+.kanal h4{margin:0;font-size:.95rem;color:var(--orange-dark)}
+.kanal h4 small{display:block;font-weight:600;color:var(--muted);font-size:.72rem}
+.kanal .big{display:block;font-size:1.45rem;font-weight:800;margin:4px 0 6px}
+.kanal dl{margin:0;font-size:.8rem}
+.kanal dl div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line);padding:3px 0}
+.kanal dt{color:var(--muted)}.kanal dt small{font-size:.9em}
+.kanal dd{margin:0;font-weight:700;text-align:right}
+.kanal .sum dt,.kanal .sum dd{color:var(--ink);font-weight:800}
+.kanal .net{background:#dcfce7;border-radius:8px;padding:5px 6px;margin-top:6px;border:0}
+.kanal .net dt,.kanal .net dd{color:var(--green);font-weight:800}
+@media (max-width:760px){.channels{grid-template-columns:1fr}}
+
+/* Rules (acuan hitung) */
+.hcard{max-width:640px;margin-left:auto;margin-right:auto}
+.mp-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.mp{background:var(--peach);color:var(--orange-dark);padding:9px 20px}
 .mp[aria-pressed="true"]{background:var(--orange-dark);color:#fff;box-shadow:0 4px 12px #c2410c40}
-.hgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 10px;align-items:end;margin-bottom:12px}
-.c2{grid-column:span 2}.c3{grid-column:span 3}.c4{grid-column:span 4}.c6{grid-column:span 6}
-.fld{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:11px;background:#fffdfa;padding:0 10px}
-.fld:focus-within{outline:3px solid #f9731655;border-color:var(--orange)}
-.fld input{border:0;background:transparent;padding:10px 0;min-width:0;outline:0}
-.fld i{font-style:normal;font-weight:700;font-size:.78rem;color:var(--muted);flex:none}
-.fld.ro{background:#f6ebdd}
-.fld.ro input{color:var(--muted)}
-.fld.hl{background:#fef3c7;border-color:var(--yellow)}
-.fld.hl input{font-weight:800}
-.fld.ctr input{text-align:center}
-.hlabel{font-size:.8rem;font-weight:700;color:var(--muted);margin-bottom:-6px}
-.hjual{border:2px solid #22c55e;background:#dcfce7;border-radius:16px;padding:24px 12px;text-align:center;cursor:pointer;color:var(--green)}
-.hjual:focus-visible{outline:3px solid #22c55e66}
-.hjual b{display:block;font-size:2.1rem;line-height:1.2}
-.hjual small{display:block;font-weight:700;margin-top:6px;font-size:.78rem}
-.hjual .info{display:block;font-size:.78rem;color:var(--muted);font-weight:600;margin-top:6px}
-.hjual .info:empty{display:none}
-.hcb{display:flex;gap:8px 20px;flex-wrap:wrap;margin:0 0 12px}
-.hcb label{flex-direction:row;align-items:center;gap:6px;font-size:.88rem}
-.hcb input{width:auto;padding:0;accent-color:var(--orange-dark)}
-td small{color:var(--muted)}
+.rtitle{margin:0 0 4px;font-size:1.25rem;color:var(--ink)}
+.rh{margin:16px 0 8px;font-size:.95rem;color:var(--ink)}
+.rbox{border:1.5px solid var(--line);border-radius:18px;padding:14px;background:#fffaf4}
+.rgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rgrid label{font-size:.75rem}
+.rgrid input,.rkirim input,.rtoko>input{padding:12px 14px;border-radius:14px;background:#fff}
+.rkirim{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);gap:10px 12px;align-items:center}
+.rkirim .th{font-weight:800}
+.rkirim .bt{font-size:.9rem}
+.rtoko{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.rtoko>input{flex:1;min-width:0}
+.cb{flex-direction:row;align-items:center;gap:6px;white-space:nowrap}
+.cb input{width:auto;padding:0;accent-color:var(--orange-dark)}
+.rx{padding:10px 16px}
 @media (max-width:480px){
-  .fld{padding:0 8px;gap:4px}
-  .hjual b{font-size:1.8rem}
+  .rgrid{grid-template-columns:1fr 1fr}
+  .mp{padding:8px 14px}
+  .rtoko{flex-wrap:wrap}
 }

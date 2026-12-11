@@ -18,19 +18,22 @@ Data HP dan laptop tersimpan terpisah (tidak tersinkron).
     Forwarder/pcs   = forwarder × porsi / qty
     Biaya lain/pcs  = biaya lain × (modal barang / total modal) / qty
     HPP/pcs         = harga beli + forwarder/pcs + biaya lain/pcs
-    Harga jual      = (HPP + uang dapat + biaya per pesanan) / (1 − admin% − layanan%),
-                      dibulatkan ke atas (tarif Shopee/TikTok diatur di menu Rules)
-                      (kelipatan Rp100, atau Rp500 mulai Rp10.000)
+    Harga jual      = (HPP + uang dapat + biaya tetap) / (1 − total biaya persen),
+                      dibulatkan ke atas (kelipatan Rp100, atau Rp500 mulai Rp10.000)
 
-## Hitung Harga (tab "Hitung Harga")
-Form per marketplace (TikTok / Shopee). Pilih produk dari hasil kalkulator atau isi HPP manual.
+## Rincian beban per marketplace (di Hasil HPP)
+Tiap produk menampilkan harga jual TikTok, Shopee, dan Jual langsung beserta rinciannya.
+Semua angka diatur di menu **Rules** (satu tab per marketplace).
 
-    Pengiriman      = bulatkan ke atas (berat × minimum pesan) × tarif kirim per kg (menu Rules)
-    Biaya persen    = admin + ongkir + affiliasi + campaign (+ Additional %)
-    Dasar per pcs   = HPP × (1 + ROI%) + (kemasan + pengiriman + Additional Rp + uang diinginkan) / minimum pesan
-    Harga jual      = Dasar / (1 − biaya persen), dibulatkan ke atas, lalu + Adjustment (jika dicentang)
+    Biaya persen (TikTok/Shopee) = admin + ongkir + affiliasi + growth/layanan + PPh 22   (% dari harga jual)
+    Biaya tetap                  = kemasan + pengiriman per berat
+    Pengiriman                   = tarif tabel berat (0–1, 1–2, … 5 kg) sesuai berat per pcs,
+                                   kolom Cashback atau Non Cashback mengikuti toko yang dipilih
+    Jual langsung                = biaya lain (%) + kemasan
+    Uang dapat/pcs               = harga jual − semua beban − HPP
 
-Klik kotak hijau untuk menyalin harga. "Submit" menyimpan ke Data Produk → Riwayat Hitung Harga.
+Daftar toko (dengan centang Cashback) diisi di Rules, lalu dipilih di Kalkulator bagian 3.
+Berat per pcs (kg) diisi pada tiap barang. Berat di atas 5 kg memakai tarif baris terakhir.
 
 ## Contoh (forwarder Rp6.000.000)
 | | Barang A | Barang B |
