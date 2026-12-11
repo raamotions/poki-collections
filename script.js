@@ -66,8 +66,8 @@ if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
   const OPSI = ['namaGrup', 'forwarder', 'metode', 'biayaLain', 'mataUang', 'kurs', 'uangDapat'];
   const MP = [['shopee', 'Shopee'], ['tiktok', 'TikTok'], ['langsung', 'Jual langsung']];
-  const FIELD = ['komisi', 'layanan', 'tetap'];
-  const RULE_BAWAAN = { shopee: { komisi: 8, layanan: 4, tetap: 0 }, tiktok: { komisi: 8, layanan: 4, tetap: 0 } };
+  const FIELD = ['komisi', 'layanan', 'tetap', 'kirimKg'];
+  const RULE_BAWAAN = { shopee: { komisi: 8, layanan: 4, tetap: 0, kirimKg: 0 }, tiktok: { komisi: 8, layanan: 4, tetap: 0, kirimKg: 0 } };
   const bawaan = Object.fromEntries(OPSI.map(id => [id, $(id).value]));
   let terakhir = null, opsiTerakhir = null;
 
@@ -75,7 +75,7 @@ if (typeof document !== 'undefined') {
   const tulis = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* mode privat */ } };
   const simpanan = baca(K_RULES, {});
   const rules = Object.fromEntries(Object.keys(RULE_BAWAAN).map(k => [k, { ...RULE_BAWAAN[k], ...simpanan[k] }]));
-  const ruleOf = k => rules[k] || { komisi: 0, layanan: 0, tetap: 0 };
+  const ruleOf = k => rules[k] || { komisi: 0, layanan: 0, tetap: 0, kirimKg: 0 };
   let kategori = baca(K_KAT, ['Makanan Anjing', 'Aksesoris Anjing']);
   let grup = baca(K_DATA, []);
 
@@ -181,11 +181,12 @@ if (typeof document !== 'undefined') {
     const salah = validasi(barang, opsi);
     $('pesan').textContent = salah;
     $('hasil').hidden = !!salah;
-    if (salah) { terakhir = null; return; }
+    if (salah) { terakhir = null; daftarProduk(); return; }
 
     const h = hitung(barang, opsi);
     h.rows.forEach(r => r.jual = MP.map(([k]) => hargaJual(r.hpp, opsi.dapat, ruleOf(k))));
     terakhir = h; opsiTerakhir = opsi;
+    daftarProduk();
 
     $('ringkasan').innerHTML = [
       ['Total modal barang', rp(h.tModal)],
@@ -262,6 +263,152 @@ if (typeof document !== 'undefined') {
     buka('data');
   }
 
+
+  /* ---------- Hitung Harga (form per marketplace) ---------- */
+
+  const K_HARGA = 'poki-harga', K_HSET = 'poki-harga-set', K_TOKO = 'poki-toko';
+  const H_UMUM = ['h-toko', 'h-produk', 'h-variasi', 'h-berat', 'h-hpp', 'h-roi', 'h-min', 'h-uang', 'h-addPct', 'h-addRp', 'h-adj'];
+  const H_CEK = ['h-cbPct', 'h-cbRp', 'h-cbAdj'];
+  const H_MP = ['h-admin', 'h-ongkir', 'h-aff', 'h-kemasan', 'h-camp'];
+  const H_BAWAAN = {
+    tiktok: { 'h-admin': '8', 'h-ongkir': '7,5', 'h-aff': '8', 'h-kemasan': '1.250', 'h-camp': '' },
+    shopee: { 'h-admin': '8', 'h-ongkir': '4', 'h-aff': '0', 'h-kemasan': '1.250', 'h-camp': '' }
+  };
+  const hs = baca(K_HSET, {});
+  let mp = hs.mp === 'shopee' ? 'shopee' : 'tiktok';
+  const hMp = { tiktok: { ...H_BAWAAN.tiktok, ...hs.tiktok }, shopee: { ...H_BAWAAN.shopee, ...hs.shopee } };
+  let toko = baca(K_TOKO, []);
+  let riwayat = baca(K_HARGA, []);
+  let produkHpp = new Map(), hasilHarga = null;
+  const n = id => angka($(id).value) || 0;
+
+  function formatRp(el) {
+    const neg = !!el.dataset.neg && /^\s*-/.test(el.value);
+    const d = el.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    el.value = (neg ? '-' : '') + d.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function isiToko(nilai) {
+    const daftar = nilai && !toko.includes(nilai) ? [...toko, nilai] : toko;
+    $('h-toko').innerHTML = '<option value="">Pilih toko</option>' + daftar.map(t => `<option>${esc(t)}</option>`).join('');
+    $('h-toko').value = nilai || '';
+  }
+
+  // Daftar produk untuk kolom pencarian: hasil kalkulator saat ini + Data Produk yang sudah disimpan
+  function daftarProduk() {
+    produkHpp = new Map();
+    grup.slice().reverse().forEach(g => g.rows.forEach(r => produkHpp.set(r.nama, r.hpp)));
+    if (terakhir) terakhir.rows.forEach(r => produkHpp.set(r.nama, r.hpp));
+    $('h-produkList').innerHTML = [...produkHpp.keys()].map(k => `<option value="${esc(k)}">`).join('');
+  }
+
+  function cocokkanProduk(t) {
+    if (t.id !== 'h-produk' || !produkHpp.has(t.value)) return;
+    $('h-hpp').value = String(Math.ceil(produkHpp.get(t.value))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function hitungHarga() {
+    $('h-exPct').hidden = !$('h-cbPct').checked;
+    $('h-exRp').hidden = !$('h-cbRp').checked;
+    $('h-exAdj').hidden = !$('h-cbAdj').checked;
+
+    const min = Math.max(1, Math.floor(n('h-min')) || 1);
+    const kg = Math.max(0, n('h-berat'));
+    const kirim = Math.ceil(kg * min - 1e-9) * (ruleOf(mp).kirimKg || 0);
+    $('h-kirim').value = kirim > 0 ? num(kirim) : '';
+
+    const hpp = n('h-hpp');
+    const pct = n('h-admin') + n('h-ongkir') + n('h-aff') + n('h-camp') + ($('h-cbPct').checked ? n('h-addPct') : 0);
+    hasilHarga = null;
+    let teks = '-', info = '';
+    if (pct >= 100) {
+      info = 'Total persen biaya harus di bawah 100%.';
+    } else if (hpp > 0) {
+      const biayaPesanan = n('h-kemasan') + kirim + ($('h-cbRp').checked ? n('h-addRp') : 0);
+      const dasar = hpp * (1 + n('h-roi') / 100) + (biayaPesanan + n('h-uang')) / min;
+      let harga = bulatkan(dasar / (1 - pct / 100));
+      if ($('h-cbAdj').checked) harga = Math.max(0, harga + n('h-adj'));
+      const potongan = harga * pct / 100;
+      const untung = harga - potongan - hpp - biayaPesanan / min;
+      hasilHarga = { harga, potongan, untung, min, hpp };
+      teks = rp(harga);
+      info = `Potongan ${rp(potongan)} · Untung ${rp(untung)}/pcs` + (min > 1 ? ` · Per pesanan (${num(min)} pcs) ${rp(harga * min)}` : '');
+    }
+    $('h-harga').textContent = teks;
+    $('h-info').textContent = info;
+  }
+
+  function hargaSimpan() {
+    H_MP.forEach(id => { hMp[mp][id] = $(id).value; });
+    tulis(K_HSET, {
+      mp, tiktok: hMp.tiktok, shopee: hMp.shopee,
+      umum: Object.fromEntries(H_UMUM.map(id => [id, $(id).value])),
+      cek: Object.fromEntries(H_CEK.map(id => [id, $(id).checked]))
+    });
+  }
+
+  function tandaiMp() {
+    document.querySelectorAll('.mp').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mp === mp)));
+  }
+
+  function pilihMp(m) {
+    H_MP.forEach(id => { hMp[mp][id] = $(id).value; });
+    mp = m;
+    H_MP.forEach(id => { $(id).value = hMp[mp][id]; });
+    tandaiMp();
+    hargaSimpan();
+    hitungHarga();
+  }
+
+  function hargaMuat() {
+    isiToko(hs.umum?.['h-toko']);
+    H_UMUM.filter(id => id !== 'h-toko').forEach(id => { $(id).value = hs.umum?.[id] ?? (id === 'h-min' ? '1' : ''); });
+    H_CEK.forEach(id => { $(id).checked = !!hs.cek?.[id]; });
+    H_MP.forEach(id => { $(id).value = hMp[mp][id]; });
+    tandaiMp();
+    hitungHarga();
+  }
+
+  async function salinHarga() {
+    if (!hasilHarga) return;
+    const teks = String(hasilHarga.harga);
+    try { await navigator.clipboard.writeText(teks); }
+    catch (e) {
+      const t = Object.assign(document.createElement('textarea'), { value: teks });
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); } catch (e2) { /* diabaikan */ }
+      t.remove();
+    }
+    $('h-salin').textContent = 'Tersalin ✓';
+    setTimeout(() => { $('h-salin').textContent = 'Klik untuk menyalin'; }, 1500);
+  }
+
+  function renderHarga() {
+    if (!riwayat.length) {
+      $('hargaList').innerHTML = '<p class="notice">Belum ada data. Hitung di tab Hitung Harga lalu tekan "Submit".</p>';
+      return;
+    }
+    $('hargaList').innerHTML = `<div class="table-wrap"><table>
+      <thead><tr><th>Produk</th><th>Toko</th><th>Marketplace</th><th>Min</th><th>HPP/pcs</th><th>Harga jual</th><th>Untung/pcs</th><th></th></tr></thead>
+      <tbody>${riwayat.map(r => `<tr><td>${esc(r.produk)}${r.variasi ? ' · ' + esc(r.variasi) : ''}<br><small>${esc(r.tanggal)}</small></td><td>${esc(r.toko || '-')}</td><td>${esc(r.mp)}</td><td>${num(r.min)}</td><td>${rp(r.hpp)}</td><td><b>${rp(r.harga)}</b></td><td>${rp(r.untung)}</td><td><button type="button" class="btn btn-danger btn-small" data-hapush="${r.id}">Hapus</button></td></tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+
+  function submitHarga() {
+    if (!hasilHarga) { $('h-pesan').textContent = 'Isi HPP per pcs dulu supaya harga jual bisa dihitung.'; return; }
+    $('h-pesan').textContent = '';
+    riwayat.unshift({
+      id: Date.now(),
+      tanggal: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+      mp: mp === 'tiktok' ? 'TikTok' : 'Shopee', toko: $('h-toko').value,
+      produk: $('h-produk').value.trim() || 'Tanpa nama', variasi: $('h-variasi').value.trim(),
+      min: hasilHarga.min, hpp: hasilHarga.hpp, harga: hasilHarga.harga, untung: hasilHarga.untung
+    });
+    tulis(K_HARGA, riwayat);
+    renderHarga();
+    buka('data');
+  }
+
   function buka(v) {
     document.querySelectorAll('.view').forEach(x => x.hidden = x.id !== 'view-' + v);
     document.querySelectorAll('.tab').forEach(t => t.toggleAttribute('aria-current', t.dataset.view === v));
@@ -304,9 +451,31 @@ if (typeof document !== 'undefined') {
   for (const k in rules) for (const f of FIELD) $(`r-${k}-${f}`).value = String(rules[k][f]).replace('.', ',');
 
   document.querySelector('main').addEventListener('input', e => {
-    if (e.target.classList.contains('uang')) formatUang(e.target);
-    if (e.target.id === 'mataUang') document.querySelectorAll('[data-k="harga"]').forEach(formatUang);
+    const t = e.target;
+    if (t.classList.contains('uang')) formatUang(t);
+    if (t.classList.contains('rupiah')) formatRp(t);
+    if (t.closest('#view-harga')) { cocokkanProduk(t); hargaSimpan(); hitungHarga(); return; }
+    if (t.id === 'mataUang') document.querySelectorAll('[data-k="harga"]').forEach(formatUang);
     perbarui();
+    hitungHarga();
+  });
+  document.querySelectorAll('.mp').forEach(b => b.addEventListener('click', () => pilihMp(b.dataset.mp)));
+  $('h-box').addEventListener('click', salinHarga);
+  $('h-box').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); salinHarga(); } });
+  $('h-tambahToko').addEventListener('click', () => {
+    const baru = (prompt('Nama toko baru:') || '').trim();
+    if (!baru) return;
+    if (!toko.includes(baru)) { toko.push(baru); tulis(K_TOKO, toko); }
+    isiToko(baru);
+    hargaSimpan();
+  });
+  $('btnHSubmit').addEventListener('click', submitHarga);
+  $('hargaList').addEventListener('click', e => {
+    const id = e.target.dataset.hapush;
+    if (!id || !confirm('Hapus riwayat ini?')) return;
+    riwayat = riwayat.filter(r => String(r.id) !== id);
+    tulis(K_HARGA, riwayat);
+    renderHarga();
   });
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => buka(t.dataset.view)));
   $('dataList').addEventListener('click', e => {
@@ -329,6 +498,8 @@ if (typeof document !== 'undefined') {
   const data = baca(KUNCI, null);
   muat(Array.isArray(data?.barang) ? data.barang : [], data?.opsi);
   renderData();
+  renderHarga();
+  hargaMuat();
 
   let prompt_;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; $('btnInstall').hidden = false; });

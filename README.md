@@ -22,6 +22,16 @@ Data HP dan laptop tersimpan terpisah (tidak tersinkron).
                       dibulatkan ke atas (tarif Shopee/TikTok diatur di menu Rules)
                       (kelipatan Rp100, atau Rp500 mulai Rp10.000)
 
+## Hitung Harga (tab "Hitung Harga")
+Form per marketplace (TikTok / Shopee). Pilih produk dari hasil kalkulator atau isi HPP manual.
+
+    Pengiriman      = bulatkan ke atas (berat × minimum pesan) × tarif kirim per kg (menu Rules)
+    Biaya persen    = admin + ongkir + affiliasi + campaign (+ Additional %)
+    Dasar per pcs   = HPP × (1 + ROI%) + (kemasan + pengiriman + Additional Rp + uang diinginkan) / minimum pesan
+    Harga jual      = Dasar / (1 − biaya persen), dibulatkan ke atas, lalu + Adjustment (jika dicentang)
+
+Klik kotak hijau untuk menyalin harga. "Submit" menyimpan ke Data Produk → Riwayat Hitung Harga.
+
 ## Contoh (forwarder Rp6.000.000)
 | | Barang A | Barang B |
 |---|---|---|
