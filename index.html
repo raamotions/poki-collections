@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Poki Collections — Kalkulator HPP</title>
+  <meta name="theme-color" content="#f97316">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap hero-row">
+      <img src="icons/icon-192.png" alt="" width="52" height="52">
+      <div>
+        <h1>Poki Collections</h1>
+        <p>Hitung HPP, ongkos forwarder &amp; harga jual produk anjing</p>
+      </div>
+      <button type="button" id="btnInstall" class="btn btn-light" hidden>Pasang aplikasi</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2>1. Biaya pengiriman</h2>
+      <div class="grid">
+        <label>Biaya forwarder (Rp)
+          <input id="forwarder" inputmode="decimal" placeholder="6.000.000">
+        </label>
+        <label class="wide">Forwarder dibagi berdasarkan
+          <select id="metode">
+            <option value="cbm">Volume / CBM (disarankan)</option>
+            <option value="qty">Jumlah pcs</option>
+            <option value="nilai">Nilai barang</option>
+          </select>
+        </label>
+        <label>Biaya lain: pajak, izin, kirim lokal (Rp)
+          <input id="biayaLain" inputmode="decimal" placeholder="0">
+        </label>
+        <label>Mata uang harga barang
+          <select id="mataUang">
+            <option value="IDR">Rupiah (Rp)</option>
+            <option value="CNY">Yuan China (¥)</option>
+          </select>
+        </label>
+        <label id="wrapKurs" hidden>Kurs 1 Yuan = Rp
+          <input id="kurs" inputmode="decimal" placeholder="isi kurs hari ini">
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Daftar barang</h2>
+        <button type="button" id="btnContoh" class="btn btn-ghost">Isi contoh</button>
+      </div>
+      <div id="daftar"></div>
+      <button type="button" id="btnTambah" class="btn btn-primary btn-block">+ Tambah barang</button>
+    </section>
+
+    <section class="card">
+      <h2>3. Pengaturan harga jual</h2>
+      <div class="grid">
+        <label>Potongan marketplace / komisi (%)
+          <input id="fee" inputmode="decimal" value="10">
+        </label>
+        <label>Margin Hemat (%)
+          <input id="mHemat" inputmode="decimal" value="20">
+        </label>
+        <label>Margin Ideal (%)
+          <input id="mIdeal" inputmode="decimal" value="30">
+        </label>
+        <label>Margin Premium (%)
+          <input id="mPremium" inputmode="decimal" value="40">
+        </label>
+      </div>
+      <p class="hint">Margin dihitung dari harga jual, setelah potongan marketplace. Sesuaikan potongan dengan toko Anda (isi 0 jika jual langsung).</p>
+    </section>
+
+    <section class="card" aria-live="polite">
+      <h2>4. Hasil HPP</h2>
+      <p id="pesan" class="notice"></p>
+      <div id="hasil" hidden>
+        <div class="stats" id="ringkasan"></div>
+        <div id="hasilBarang"></div>
+        <div class="actions">
+          <button type="button" id="btnCsv" class="btn btn-primary">Unduh Excel (CSV)</button>
+          <button type="button" id="btnCetak" class="btn btn-ghost">Cetak / simpan PDF</button>
+          <button type="button" id="btnReset" class="btn btn-danger">Hapus semua</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">Data tersimpan hanya di perangkat ini · Poki Collections</footer>
+
+  <template id="tplBarang">
+    <fieldset class="item">
+      <div class="item-head">
+        <strong class="item-no"></strong>
+        <button type="button" class="btn btn-danger btn-small hapus">Hapus</button>
+      </div>
+      <div class="grid">
+        <label class="wide">Nama barang <input data-k="nama" placeholder="mis. Snack anjing"></label>
+        <label class="wide">Kategori
+          <select data-k="kategori"><option>Makanan Anjing</option><option>Aksesoris Anjing</option></select>
+        </label>
+        <label>Harga China per pcs <input data-k="harga" inputmode="decimal"></label>
+        <label>Jumlah pesan (pcs) <input data-k="qty" inputmode="numeric"></label>
+        <label>Isi per dus (pcs) <input data-k="isi" inputmode="numeric"></label>
+        <label>Panjang dus (cm) <input data-k="p" inputmode="decimal"></label>
+        <label>Lebar dus (cm) <input data-k="l" inputmode="decimal"></label>
+        <label>Tinggi dus (cm) <input data-k="t" inputmode="decimal"></label>
+        <label>Harga pasar/pesaing (opsional) <input data-k="pasar" inputmode="decimal"></label>
+      </div>
+    </fieldset>
+  </template>
+
+  <script src="script.js"></script>
+</body>
+</html>
