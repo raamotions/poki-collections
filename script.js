@@ -78,6 +78,34 @@ if (typeof module !== 'undefined') module.exports = { angka, bulatkan, ongkirBer
 if (typeof document !== 'undefined') {
   const KUNCI = 'poki-hpp-v1', K_RULES = 'poki-rules-v2', K_KAT = 'poki-kategori', K_DATA = 'poki-data', K_PO = 'poki-po', K_DB = 'poki-db', K_ADMIN = 'poki-admin', K_RETUR = 'poki-retur', K_SERI = 'poki-po-seri', K_JUAL = 'poki-jual';
   const $ = id => document.getElementById(id);
+  /* ================= Popup cute (pengganti popup bawaan browser) ================= */
+  function popup(teks, { batal, isian, bahaya } = {}) {
+    return new Promise(selesai => {
+      const d = document.createElement('dialog');
+      d.className = 'pop';
+      d.innerHTML = `<form method="dialog"><div class="pop-ikon" aria-hidden="true">${bahaya ? '🥺' : '🐶'}</div><p></p>${isian ? '<input autocomplete="off">' : ''}<div class="pop-aksi">${batal ? '<button value="" class="btn btn-ghost" formnovalidate>Batal</button>' : ''}<button value="ya" class="btn btn-primary">${bahaya ? 'Ya, lanjut' : 'Oke'}</button></div></form>`;
+      d.querySelector('p').textContent = teks;
+      // tombol Enter memilih "Oke", bukan "Batal"
+      d.querySelector('input')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); d.close('ya'); } });
+      d.addEventListener('close', () => {
+        const ya = d.returnValue === 'ya';
+        selesai(isian ? (ya ? d.querySelector('input').value : null) : ya);
+        d.remove();
+      });
+      document.body.append(d);
+      d.showModal();
+    });
+  }
+  const popTanya = t => popup(t, { batal: true, bahaya: /hapus|ganti|ditimpa/i.test(t) });
+  const popInfo = t => popup(t);
+  const popMinta = t => popup(t, { batal: true, isian: true });
+  // tombol Keluar: pakai popup cute, tanpa mengubah auth.js
+  document.addEventListener('click', async e => {
+    if (!e.target.closest('#btnKeluar')) return;
+    e.stopImmediatePropagation();
+    if (await popTanya('Keluar dari akun?')) firebase.auth().signOut();
+  }, true);
+
   const OPSI = ['namaGrup', 'forwarder', 'metode', 'mataUang', 'kurs', 'uangDapat'];
   const MP = [['tiktok', 'TikTok'], ['shopee', 'Shopee'], ['langsung', 'Jual langsung']];
   const NAMA = Object.fromEntries(MP);
@@ -497,7 +525,7 @@ if (typeof document !== 'undefined') {
   });
 
   document.querySelectorAll('.mp').forEach(b => b.addEventListener('click', () => { mpRules = b.dataset.mp; renderRules(); }));
-  $('rulesBody').addEventListener('click', e => {
+  $('rulesBody').addEventListener('click', async e => {
     const btn = e.target.closest('button');
     if (!btn) return;
     const r = rules[mpRules];
@@ -507,29 +535,29 @@ if (typeof document !== 'undefined') {
       const semua = $('rulesBody').querySelectorAll('[data-toko]');
       semua[semua.length - 1].focus();
     } else if (btn.dataset.del) {
-      if (!confirm('Hapus toko ini?')) return;
+      if (!await popTanya('Hapus toko ini?')) return;
       r.toko = r.toko.filter(t => t.id !== btn.dataset.del);
       tulis(K_RULES, rules); renderRules(); isiTokoSel(); perbarui();
     }
   });
 
-  $('dataList').addEventListener('click', e => {
+  $('dataList').addEventListener('click', async e => {
     const d = e.target.closest('button')?.dataset;
     if (!d) return;
     if (d.po) { poReset(); poSegarkan(); $('poGrup').value = d.po; poIsiDariGrup(d.po); pergi('po'); }
     else if (d.pack) { pkSegarkan(); $('pkGrup').value = d.pack; pkRender(); pergi('packing'); }
-    else if (d.hapus && confirm('Hapus grup ini?')) {
+    else if (d.hapus && await popTanya('Hapus grup ini?')) {
       grup = grup.filter(g => String(g.id) !== d.hapus);
       tulis(K_DATA, grup);
       renderData();
     }
   });
   $('btnTambah').addEventListener('click', () => { tambah(); perbarui(); });
-  $('btnContoh').addEventListener('click', () => {
-    if (bacaForm().some(b => b.harga) && !confirm('Ganti data sekarang dengan contoh?')) return;
+  $('btnContoh').addEventListener('click', async () => {
+    if (bacaForm().some(b => b.harga) && !await popTanya('Ganti data sekarang dengan contoh?')) return;
     muat(CONTOH, { forwarder: '6.000.000', uangDapat: '5.000' });
   });
-  $('btnReset').addEventListener('click', () => { if (confirm('Hapus semua data di kalkulator?')) muat([]); });
+  $('btnReset').addEventListener('click', async () => { if (await popTanya('Hapus semua data di kalkulator?')) muat([]); });
   $('btnSubmit').addEventListener('click', submit);
   $('btnCsv').addEventListener('click', unduhCsv);
   $('btnCetak').addEventListener('click', () => { document.body.classList.remove('printing'); window.print(); });
@@ -646,8 +674,8 @@ if (typeof document !== 'undefined') {
     return `<div class="doc-kop"><b>${esc(admin.nama || 'Poki Collections')}</b>${isi ? '<br>' + isi : ''}</div>`;
   }
 
-  function kategoriBaru(sel) {
-    const baru = (prompt('Nama kategori baru:') || '').trim();
+  async function kategoriBaru(sel) {
+    const baru = (await popMinta('Nama kategori baru:') || '').trim();
     if (!baru) return;
     const ada = kategori.find(k => k.toLowerCase() === baru.toLowerCase());
     if (!ada) { kategori.push(baru); tulis(K_KAT, kategori); }
@@ -751,7 +779,7 @@ if (typeof document !== 'undefined') {
   }
 
   // dari satu baris di Kalkulator
-  function dbDariItem(el) {
+  async function dbDariItem(el) {
     const b = Object.fromEntries([...el.querySelectorAll('[data-k]')].map(i => [i.dataset.k, i.value]));
     const nama = b.nama.trim();
     if (!nama) return toast('Isi nama barang dulu.');
@@ -759,19 +787,19 @@ if (typeof document !== 'undefined') {
       harga: angka(b.harga) || 0, isi: angka(b.isi) || 0, berat: angka(b.berat) || 0, p: angka(b.p) || 0, l: angka(b.l) || 0, t: angka(b.t) || 0 };
     const ada = db.find(x => String(x.nama).toLowerCase() === nama.toLowerCase());
     if (ada) {
-      if (!confirm(`"${ada.nama}" sudah ada di Database Produk. Perbarui datanya?`)) return;
+      if (!await popTanya(`"${ada.nama}" sudah ada di Database Produk. Perbarui datanya?`)) return;
       Object.assign(ada, rec);
     } else db.unshift({ id: idBaru(), sku: dbSkuBaru(nama), supplier: '', warna: 'Random', ...rec });
     tulis(K_DB, db); isiDbSel();
     toast('Tersimpan ke Database Produk.');
   }
 
-  function dbKeKalkulator(id) {
+  async function dbKeKalkulator(id) {
     const x = db.find(d => String(d.id) === String(id));
     if (!x) return;
     if (x.mata && x.mata !== $('mataUang').value && x.harga > 0) {
       if (bacaForm().some(b => b.harga.trim())) {
-        return alert(`Harga produk ini dalam ${x.mata === 'CNY' ? 'Yuan' : 'Rupiah'}, sedangkan kalkulator memakai ${x.mata === 'CNY' ? 'Rupiah' : 'Yuan'} dan sudah berisi harga. Samakan mata uangnya atau kosongkan dulu kalkulator.`);
+        return await popInfo(`Harga produk ini dalam ${x.mata === 'CNY' ? 'Yuan' : 'Rupiah'}, sedangkan kalkulator memakai ${x.mata === 'CNY' ? 'Rupiah' : 'Yuan'} dan sudah berisi harga. Samakan mata uangnya atau kosongkan dulu kalkulator.`);
       }
       $('mataUang').value = x.mata;
       $('wrapKurs').hidden = x.mata !== 'CNY';
@@ -821,14 +849,14 @@ if (typeof document !== 'undefined') {
   $('btnDbSimpan').addEventListener('click', dbSimpan);
   $('btnDbBatal').addEventListener('click', () => dbIsiForm());
   $('btnDariDb').addEventListener('click', () => { if ($('dbPilih').value) dbKeKalkulator($('dbPilih').value); else toast('Pilih produk dulu.'); });
-  $('dbBody').addEventListener('click', e => {
+  $('dbBody').addEventListener('click', async e => {
     const b = e.target.closest('button[data-aksi]');
     if (!b) return;
     const x = db.find(d => String(d.id) === b.dataset.id);
     if (!x) return;
     if (b.dataset.aksi === 'db-calc') dbKeKalkulator(x.id);
     else if (b.dataset.aksi === 'db-edit') { dbIsiForm(x); window.scrollTo(0, 0); }
-    else if (b.dataset.aksi === 'db-hapus' && confirm(`Hapus "${x.nama}" dari Database Produk?`)) {
+    else if (b.dataset.aksi === 'db-hapus' && await popTanya(`Hapus "${x.nama}" dari Database Produk?`)) {
       db = db.filter(d => d !== x);
       tulis(K_DB, db);
       if (dbEdit === x.id) dbIsiForm();
@@ -1018,11 +1046,11 @@ if (typeof document !== 'undefined') {
     kirimCsv('poki-' + namaFile(p.nomor) + '.csv', baris);
   }
 
-  function poInput(t) {
+  async function poInput(t) {
     $('poPesan').textContent = '';
     if (t.id === 'poGrup') {
       if (!t.value) return;
-      if (poBaca().some(i => !i.kosong) && !confirm('Ganti barang yang sudah diisi dengan isi grup ini?')) { t.value = ''; return; }
+      if (poBaca().some(i => !i.kosong) && !await popTanya('Ganti barang yang sudah diisi dengan isi grup ini?')) { t.value = ''; return; }
       poIsiDariGrup(t.value);
       return;
     }
@@ -1041,14 +1069,14 @@ if (typeof document !== 'undefined') {
     if (!$('poItems').children.length) poBaris();
     poHitung();
   });
-  $('poDaftar').addEventListener('click', e => {
+  $('poDaftar').addEventListener('click', async e => {
     const b = e.target.closest('button[data-aksi]');
     const p = b && po.find(x => x.id === b.dataset.id);
     if (!p) return;
     if (b.dataset.aksi === 'po-cetak') cetakArea(poDokumen(p));
     else if (b.dataset.aksi === 'po-csv') poCsv(p);
     else if (b.dataset.aksi === 'po-edit') poMuat(p);
-    else if (b.dataset.aksi === 'po-hapus' && confirm(`Hapus PO ${p.nomor}?`)) {
+    else if (b.dataset.aksi === 'po-hapus' && await popTanya(`Hapus PO ${p.nomor}?`)) {
       po = po.filter(x => x !== p);
       tulis(K_PO, po);
       if (poEdit === p.id) poReset();
@@ -1270,7 +1298,7 @@ if (typeof document !== 'undefined') {
     const p = d && pdfPo.find(x => x.id === d.id);
     if (!p) return;
     if (d.ss === 'unduh') ssUnduh(p);
-    else if (confirm(`Hapus PDF ${p.nomor}?`)) { await pdfDb('readwrite', t => t.delete(p.id)); ssSegarkan(); }
+    else if (await popTanya(`Hapus PDF ${p.nomor}?`)) { await pdfDb('readwrite', t => t.delete(p.id)); ssSegarkan(); }
   });
 
   /* ================= Scan Retur ================= */
@@ -1310,9 +1338,9 @@ if (typeof document !== 'undefined') {
   // scanner USB/Bluetooth mengetik resi lalu menekan Enter
   $('rtResi').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); rtDariKolom(); } });
   $('rtCari').addEventListener('input', rtRender);
-  $('rtBody').addEventListener('click', e => {
+  $('rtBody').addEventListener('click', async e => {
     const id = e.target.closest('button')?.dataset.id;
-    if (!id || !confirm('Hapus data retur ini?')) return;
+    if (!id || !await popTanya('Hapus data retur ini?')) return;
     retur = retur.filter(r => r.id !== id);
     tulis(K_RETUR, retur);
     rtRender();
@@ -1489,7 +1517,7 @@ if (typeof document !== 'undefined') {
     toast('Penjualan tersimpan.');
   });
   $('btnJlBatal').addEventListener('click', jlReset);
-  $('jlBody').addEventListener('click', e => {
+  $('jlBody').addEventListener('click', async e => {
     const d = e.target.closest('button')?.dataset, x = d && jual.find(j => j.id === d.id);
     if (!x) return;
     if (d.jl === 'edit') {
@@ -1500,7 +1528,7 @@ if (typeof document !== 'undefined') {
       $('btnJlBatal').hidden = false;
       jlTampilItem();
       $('jlJudul').scrollIntoView({ behavior: 'smooth' });
-    } else if (confirm(`Hapus penjualan ${x.resi}?`)) {
+    } else if (await popTanya(`Hapus penjualan ${x.resi}?`)) {
       jual = jual.filter(j => j !== x);
       tulis(K_JUAL, jual);
       if (jlEdit === x.id) jlReset();
@@ -1599,20 +1627,20 @@ if (typeof document !== 'undefined') {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
-    if (f.size > 8e6) return alert('File terlalu besar untuk backup Poki.');
+    if (f.size > 8e6) return await popInfo('File terlalu besar untuk backup Poki.');
     let j;
-    try { j = JSON.parse(await f.text()); } catch (err) { return alert('File ini bukan backup Poki yang valid.'); }
-    if (j?.app !== 'poki-collections' || !j.data || typeof j.data !== 'object') return alert('File ini bukan backup Poki yang valid.');
+    try { j = JSON.parse(await f.text()); } catch (err) { return await popInfo('File ini bukan backup Poki yang valid.'); }
+    if (j?.app !== 'poki-collections' || !j.data || typeof j.data !== 'object') return await popInfo('File ini bukan backup Poki yang valid.');
     const isi = Object.entries(j.data).filter(([k]) => SEMUA_KUNCI.includes(k));
-    if (!isi.length) return alert('Backup ini tidak berisi data.');
+    if (!isi.length) return await popInfo('Backup ini tidak berisi data.');
     const rusak = isi.find(([k, v]) => !bentukCocok(k, v));
-    if (rusak) return alert(`Data "${rusak[0]}" di file ini rusak, pemulihan dibatalkan.`);
-    if (!confirm(`Pulihkan ${isi.length} bagian data dari file ini? Data yang ada di perangkat ini akan ditimpa.`)) return;
-    for (const [k, v] of isi) if (!tulis(k, v)) return alert('Gagal menyimpan: penyimpanan browser penuh atau diblokir.');
+    if (rusak) return await popInfo(`Data "${rusak[0]}" di file ini rusak, pemulihan dibatalkan.`);
+    if (!await popTanya(`Pulihkan ${isi.length} bagian data dari file ini? Data yang ada di perangkat ini akan ditimpa.`)) return;
+    for (const [k, v] of isi) if (!tulis(k, v)) return await popInfo('Gagal menyimpan: penyimpanan browser penuh atau diblokir.');
     location.reload();
   });
-  $('btnHapusSemua').addEventListener('click', () => {
-    if (!confirm('Hapus SEMUA data (grup barang, PO, database produk, retur, rules, profil)? Tidak bisa dibatalkan. Sebaiknya unduh backup dulu.')) return;
+  $('btnHapusSemua').addEventListener('click', async () => {
+    if (!await popTanya('Hapus SEMUA data (grup barang, PO, database produk, retur, rules, profil)? Tidak bisa dibatalkan. Sebaiknya unduh backup dulu.')) return;
     try { SEMUA_KUNCI.forEach(k => localStorage.removeItem(k)); } catch (err) { /* abaikan */ }
     try { indexedDB.deleteDatabase('poki-pdf'); } catch (err) { /* abaikan */ }
     setTimeout(() => location.reload(), 300);

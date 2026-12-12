@@ -1,5 +1,5 @@
 // Naikkan versi setiap kali file aplikasi diubah
-const CACHE = 'poki-hpp-v13';
+const CACHE = 'poki-hpp-v14';
 const FILES = ['./', 'index.html', 'style.css', 'script.js', 'auth.js', ...['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/10.12.2/firebase-${n}-compat.js`), 'vendor/html5-qrcode.min.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
