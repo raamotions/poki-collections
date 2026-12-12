@@ -273,3 +273,24 @@ body.pelanggan .sidebar,body.pelanggan .menu-toggle,body.pelanggan .crumb,body.p
 .produk h3{margin:0;font-size:.95rem}.produk p{margin:0;font-size:.8rem;color:var(--muted)}
 .produk .harga{font-size:1.2rem;font-weight:800;color:var(--orange-dark)}
 .pratinjau{display:block;max-width:160px;border-radius:20px;margin:10px 0}
+
+/* ===== Profil ===== */
+.chip{display:flex;align-items:center;gap:9px;background:#fff;color:var(--ink);text-decoration:none;border-radius:99px;padding:5px 16px 5px 5px;box-shadow:0 6px 16px #7c2d1233}
+.chip b,.chip small{display:block;line-height:1.2;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip b{font-size:.86rem}.chip small{font-size:.72rem;color:var(--muted)}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--peach) center/cover;color:var(--orange-dark);display:grid;place-items:center;font-weight:800;flex:none}
+.avatar.besar{width:108px;height:108px;font-size:2.2rem;border:5px solid #fff;box-shadow:0 0 0 3px var(--line);cursor:pointer}
+.profil-atas{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.profil-atas h2,.profil-atas p{margin:0}
+.kal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.kal span{aspect-ratio:1;display:grid;place-items:center;border-radius:12px;background:#f5f0ec;font-weight:800;font-size:.85rem}
+.kal small{font-weight:800;color:var(--muted)}
+.kal .hijau{background:#86efac}.kal .merah{background:#fca5a5}.kal .kuning{background:#fde047}
+.gembok{align-self:end;justify-self:end;border:0;background:var(--peach);border-radius:50%;width:42px;height:42px;font-size:1.1rem;cursor:pointer}
+body.pelanggan #view-profil:not([hidden]){display:block!important}
+
+/* ===== Panel karyawan ===== */
+.pilihan{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0 12px}
+.kary{border:2px solid #ffe4cc;border-radius:22px;padding:12px;margin-top:10px;min-width:0}
+.kary-atas{display:flex;gap:10px;align-items:center}.kary small{display:block;color:var(--muted)}
+.kary details{margin-top:8px}

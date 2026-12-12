@@ -11,11 +11,12 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body class="terkunci">
   <div id="login">
     <form id="loginForm" class="card" novalidate>
+      <button type="button" id="btnGembok" class="gembok" aria-label="Masuk sebagai Developer">🔒</button>
       <img src="icons/icon-192.png" alt="" width="64" height="64">
       <h2 id="loginJudul">Masuk ke Poki</h2>
       <label class="daftar" hidden>Nama <input id="lgNama" autocomplete="name" autocapitalize="characters"></label>
@@ -37,7 +38,7 @@
         <p>Hitung HPP, ongkos forwarder &amp; harga jual produk anjing</p>
       </div>
       <div class="hero-actions">
-        <button type="button" id="btnKeluar" class="btn btn-light" hidden>Keluar</button>
+        <a href="#profil" id="btnProfil" class="chip" hidden><span class="avatar"></span><span><b></b><small></small></span></a>
         <button type="button" id="btnInstall" class="btn btn-light" hidden>Pasang aplikasi</button>
         <button type="button" id="btnMenu" class="btn btn-light menu-toggle" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
       </div>
@@ -397,6 +398,15 @@
         </form>
         <div id="mpGrid" class="etalase"></div>
       </div>
+      <div id="view-profil" class="view" hidden>
+        <section class="card profil-atas">
+          <label title="Ganti foto"><span id="pfAvatar" class="avatar besar"></span><input id="pfFoto" type="file" accept="image/*" hidden></label>
+          <h2 id="pfNama"></h2><p id="pfUser" class="notice"></p><span id="pfRole" class="tag"></span>
+          <p class="hint">Ketuk foto untuk menggantinya.</p>
+        </section>
+        <div id="pfIsi"></div>
+        <button type="button" id="btnKeluar" class="btn btn-danger btn-block">Keluar akun</button>
+      </div>
     </main>
 
     <!-- ================= MENU: atas di PC, sidebar kanan di HP ================= -->
@@ -471,9 +481,11 @@
     </fieldset>
   </template>
 
-  <script src="script.js?v=15"></script>
-  <script src="firebase-config.js?v=15"></script>
-  <script src="auth.js?v=15"></script>
-  <script src="toko.js?v=15"></script>
+  <script src="script.js?v=17"></script>
+  <script src="firebase-config.js?v=17"></script>
+  <script src="auth.js?v=17"></script>
+  <script src="toko.js?v=17"></script>
+  <script src="karyawan.js?v=17"></script>
+  <script src="profil.js?v=17"></script>
 </body>
 </html>

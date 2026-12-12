@@ -20,14 +20,13 @@
     pesan('');
     document.dispatchEvent(new CustomEvent('poki-masuk', { detail: p }));
     if (p) window.poki?.toast(`Berhasil masuk. Halo, ${p.nama.split(' ')[0]}! 🐾`);
-    $('btnKeluar').hidden = !p;
-    if (p) $('btnKeluar').textContent = `Keluar (${p.nama.split(' ')[0]}, ${p.role})`;
+    $('btnProfil').hidden = !p;
   };
   const kunci = () => {
-    document.body.classList.add('terkunci'); document.body.classList.remove('pelanggan'); $('btnKeluar').hidden = true;
+    document.body.classList.add('terkunci'); document.body.classList.remove('pelanggan'); $('btnProfil').hidden = true;
     document.dispatchEvent(new CustomEvent('poki-masuk', { detail: null }));
   };
-  window.addEventListener('hashchange', () => { if (document.body.classList.contains('pelanggan') && location.hash !== '#toko') location.hash = 'toko'; });
+  window.addEventListener('hashchange', () => { if (document.body.classList.contains('pelanggan') && !['#toko', '#profil'].includes(location.hash)) location.hash = 'toko'; });
 
   $('lgNama').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase(); });
   $('lgUser').addEventListener('input', e => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, ''); });
@@ -100,12 +99,30 @@
       const d = await batas(db.doc(`users/${u.uid}`).get());
       p = d.exists ? { ...d.data(), uid: u.uid } : null;
     } catch (e) { /* offline: pakai sesi tersimpan */ }
+    if (p?.aktif === false) { await auth.signOut(); return pesan('Akses akun ini sudah dicabut oleh Owner.'); }
     if (!p) { await auth.signOut(); return pesan('Profil akun tidak ditemukan. Pastikan Firestore sudah dibuat dan Rules di-Publish.'); }
     try { localStorage.setItem(SESI, JSON.stringify(p)); } catch (e) { /* abaikan */ }
     masuk(p);
   }
 
-  $('btnKeluar').addEventListener('click', () => { if (confirm('Keluar dari akun?')) auth.signOut(); });
+  $('btnGembok').addEventListener('click', async () => {
+    if (sibuk) return;
+    if (!auth) return pesan('Firebase belum siap.');
+    const kode = await window.poki.popMinta('Masukkan 6 angka kode Developer', 'password');
+    if (kode === null) return;
+    sibuk = true; pesan('Membuka kunci…', 'proses');
+    let u;
+    try {
+      u = (await batas(auth.signInAnonymously())).user;
+      await batas(db.doc(`ownerClaims/${u.uid}`).set({ kode }));
+      await batas(db.doc(`users/${u.uid}`).set({ nama: 'DEVELOPER', username: 'developer', role: 'Developer' }));
+      await muatProfil(u);
+    } catch (err) {
+      if (u) await u.delete().catch(() => {});
+      pesan(err.code === 'auth/admin-restricted-operation' ? 'Aktifkan provider Anonymous di Firebase Authentication.' : GALAT[err.code] || `Gagal: ${err.code}`);
+    }
+    sibuk = false;
+  });
   $('btnLewati').addEventListener('click', () => masuk(null));
 
   const muat = n => new Promise((ok, gagal) => document.head.append(Object.assign(document.createElement('script'),

@@ -6,18 +6,52 @@ service cloud.firestore {
       allow create: if request.auth.uid == uid && request.resource.data.kode == '000111';
     }
     function akun() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function bos() { return akun().role in ['Owner', 'Developer']; }
+    function milik(uid) { return request.auth != null && (request.auth.uid == uid || bos()); }
+    match /config/jadwal {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && bos();
+    }
+    match /gaji/{uid} {
+      allow read: if milik(uid);
+      allow write: if request.auth != null && bos();
+    }
+    match /bonus/{uid} {
+      allow read: if milik(uid);
+      allow write: if request.auth != null && bos();
+    }
+    match /stats/{uid} {
+      allow read: if milik(uid);
+      allow write: if request.auth.uid == uid;
+    }
+    match /absensi/{uid}/hari/{tgl} {
+      allow read: if milik(uid);
+      // jam memakai waktu server, tidak bisa diubah dari HP
+      allow create: if request.auth.uid == uid && akun().get('aktif', true) && request.resource.data.masuk == request.time
+        && request.resource.data.keys().hasOnly(['tgl', 'masuk']);
+      allow update: if request.auth.uid == uid && !('pulang' in resource.data)
+        && request.resource.data.pulang == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pulang']);
+    }
     match /etalase/{id} {
       allow read: if request.auth != null;
       // Owner langsung boleh; Admin harus diberi field disetujui = true lewat Console
-      allow write: if request.auth != null && (akun().role == 'Owner'
-        || (akun().role == 'Admin' && akun().get('disetujui', false) == true));
+      allow write: if request.auth != null && (akun().role in ['Owner', 'Developer']
+        || (akun().get('aktif', true) && akun().get('menu', []).hasAny(['mp'])));
     }
     match /users/{uid} {
       allow get: if request.auth.uid == uid;
+      allow list: if request.auth != null && bos();
+      allow update: if request.auth != null && bos()
+        && resource.data.role in ['Admin', 'Packing', 'Gudang']
+        && request.resource.data.role in ['Admin', 'Packing', 'Gudang']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'roleLain', 'menu', 'aktif']);
+      allow update: if request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['foto']);
       allow create: if request.auth.uid == uid
-        && request.resource.data.role in ['Admin', 'Packing', 'Gudang', 'Owner', 'Customer']
+        && request.resource.data.role in ['Admin', 'Packing', 'Gudang', 'Owner', 'Customer', 'Developer']
         && request.resource.data.keys().hasOnly(['nama', 'username', 'role'])
-        && (request.resource.data.role != 'Owner'
+        && (!(request.resource.data.role in ['Owner', 'Developer'])
             || exists(/databases/$(database)/documents/ownerClaims/$(uid)));
     }
   }

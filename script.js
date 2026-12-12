@@ -83,7 +83,7 @@ if (typeof document !== 'undefined') {
     return new Promise(selesai => {
       const d = document.createElement('dialog');
       d.className = 'pop';
-      d.innerHTML = `<form method="dialog"><div class="pop-ikon" aria-hidden="true">${bahaya ? '🥺' : '🐶'}</div><p></p>${isian ? '<input autocomplete="off">' : ''}<div class="pop-aksi">${batal ? '<button value="" class="btn btn-ghost" formnovalidate>Batal</button>' : ''}<button value="ya" class="btn btn-primary">${bahaya ? 'Ya, lanjut' : 'Oke'}</button></div></form>`;
+      d.innerHTML = `<form method="dialog"><div class="pop-ikon" aria-hidden="true">${bahaya ? '🥺' : '🐶'}</div><p></p>${isian ? `<input type="${isian === 'password' ? 'password' : 'text'}" autocomplete="off">` : ''}<div class="pop-aksi">${batal ? '<button value="" class="btn btn-ghost" formnovalidate>Batal</button>' : ''}<button value="ya" class="btn btn-primary">${bahaya ? 'Ya, lanjut' : 'Oke'}</button></div></form>`;
       d.querySelector('p').textContent = teks;
       // tombol Enter memilih "Oke", bukan "Batal"
       d.querySelector('input')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); d.close('ya'); } });
@@ -99,7 +99,7 @@ if (typeof document !== 'undefined') {
   const popTanya = t => popup(t, { batal: true, bahaya: /hapus|ganti|ditimpa/i.test(t) });
   const popInfo = t => popup(t);
   const popMinta = t => popup(t, { batal: true, isian: true });
-  window.poki = { popTanya, toast: t => toast(t) };
+  window.poki = { popMinta: (t, jenis) => popup(t, { batal: true, isian: jenis || true }), popTanya, toast: t => toast(t) };
   // tombol Keluar: pakai popup cute, tanpa mengubah auth.js
   document.addEventListener('click', async e => {
     if (!e.target.closest('#btnKeluar')) return;
@@ -567,6 +567,7 @@ if (typeof document !== 'undefined') {
 
   const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN, K_RETUR, K_SERI, K_JUAL];
   const VIEWS = {
+    profil: ['Akun', 'Profil'],
     toko: ['Etalase', 'Poki Collections'], mp: ['Admin', 'Marketplace'],
     hitung: ['Management', 'Kalkulator'], rules: ['Management', 'Rules'],
     data: ['Management', 'Data Barang'], po: ['Management', 'Pembuatan PO'],
@@ -1333,6 +1334,7 @@ if (typeof document !== 'undefined') {
     $('rtCatatan').value = '';
     rtRender();
     rtPesan(`Resi ${resi} tersimpan.`);
+    document.dispatchEvent(new Event('poki-scan'));
   }
 
   function rtDariKolom() { rtSimpan($('rtResi').value); $('rtResi').value = ''; $('rtResi').focus(); }
@@ -1571,6 +1573,7 @@ if (typeof document !== 'undefined') {
     if (x) {
       x.dipacking = new Date().toISOString();
       if (!tulis(K_JUAL, jual)) { x.dipacking = ''; toast('Gagal menyimpan.'); }
+      if (x.dipacking) document.dispatchEvent(new Event('poki-scan'));
       sbRender();
     }
     $('sbDialog').close();
