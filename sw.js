@@ -1,6 +1,6 @@
 // Naikkan versi setiap kali file aplikasi diubah
-const CACHE = 'poki-hpp-v12';
-const FILES = ['./', 'index.html', 'style.css', 'script.js', 'vendor/html5-qrcode.min.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'poki-hpp-v13';
+const FILES = ['./', 'index.html', 'style.css', 'script.js', 'auth.js', ...['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/10.12.2/firebase-${n}-compat.js`), 'vendor/html5-qrcode.min.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -14,7 +14,7 @@ self.addEventListener('activate', e => {
 
 // Ambil dari internet dulu; kalau offline pakai cache
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
+  if (e.request.method !== 'GET' || !(e.request.url.startsWith(self.location.origin) || e.request.url.startsWith('https://www.gstatic.com/firebasejs/'))) return;
   e.respondWith(
     fetch(e.request).then(res => {
       if (res.ok) {

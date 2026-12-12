@@ -10,7 +10,22 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="terkunci">
+  <div id="login">
+    <form id="loginForm" class="card" novalidate>
+      <img src="icons/icon-192.png" alt="" width="64" height="64">
+      <h2 id="loginJudul">Masuk ke Poki</h2>
+      <label class="daftar" hidden>Nama <input id="lgNama" autocomplete="name" autocapitalize="characters"></label>
+      <label>Username <input id="lgUser" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <label>Password <span class="row"><input id="lgPass" type="password" autocomplete="current-password"><button type="button" id="btnMata" class="btn btn-ghost" aria-label="Tampilkan password" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="coret" d="M4 20 20 4"/></svg></button></span></label>
+      <label class="daftar" hidden>Role <select id="lgRole"><option>Admin</option><option>Packing</option><option>Gudang</option><option>Owner</option></select></label>
+      <label id="lgKodeBox" hidden>Kode Owner (6 angka) <input id="lgKode" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+      <p id="lgPesan" class="notice error" role="alert"></p>
+      <button type="submit" id="btnLogin" class="btn btn-primary btn-block">Masuk</button>
+      <button type="button" id="btnGanti" class="btn btn-ghost btn-block">Belum punya akun? Daftar</button>
+      <button type="button" id="btnLewati" class="btn btn-light btn-block" hidden>Lanjut tanpa login (sementara)</button>
+    </form>
+  </div>
   <header class="hero">
     <div class="wrap hero-row">
       <img src="icons/icon-192.png" alt="" width="52" height="52">
@@ -19,6 +34,7 @@
         <p>Hitung HPP, ongkos forwarder &amp; harga jual produk anjing</p>
       </div>
       <div class="hero-actions">
+        <button type="button" id="btnKeluar" class="btn btn-light" hidden>Keluar</button>
         <button type="button" id="btnInstall" class="btn btn-light" hidden>Pasang aplikasi</button>
         <button type="button" id="btnMenu" class="btn btn-light menu-toggle" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
       </div>
@@ -195,8 +211,9 @@
           <label class="rt-resi">Nomor resi
             <span class="row"><input id="rtResi" placeholder="Scan atau ketik, lalu Enter" autocomplete="off" autocapitalize="characters" enterkeyhint="done"><button type="button" id="btnRtSimpan" class="btn btn-primary">Simpan</button></span>
           </label>
-          <button type="button" id="btnRtKamera" class="btn btn-ghost btn-block">Scan pakai kamera</button>
+          <button type="button" id="btnRtKamera" class="scan-kotak"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Ketuk untuk scan</span></button>
           <div id="rtKamera" class="kamera" hidden></div>
+          <div id="rtKameraAksi" class="scan-aksi" hidden><button type="button" class="btn btn-danger" data-aksi="tutup">Tutup kamera</button><button type="button" class="btn btn-ghost" data-aksi="lampu" aria-pressed="false">Nyalakan lampu</button></div>
           <p id="rtPesan" class="notice" role="status"></p>
         </section>
         <section class="card">
@@ -275,8 +292,9 @@
           <label class="rt-resi">Nomor resi
             <span class="row"><input id="sbResi" placeholder="Scan atau ketik, lalu Enter" autocomplete="off" autocapitalize="characters" enterkeyhint="done"><button type="button" id="btnSbCek" class="btn btn-primary">Cek</button></span>
           </label>
-          <button type="button" id="btnSbKamera" class="btn btn-ghost btn-block">Scan pakai kamera</button>
+          <button type="button" id="btnSbKamera" class="scan-kotak"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Ketuk untuk scan</span></button>
           <div id="sbKamera" class="kamera" hidden></div>
+          <div id="sbKameraAksi" class="scan-aksi" hidden><button type="button" class="btn btn-danger" data-aksi="tutup">Tutup kamera</button><button type="button" class="btn btn-ghost" data-aksi="lampu" aria-pressed="false">Nyalakan lampu</button></div>
         </section>
         <section class="card">
           <h2>Sudah dipacking <span id="sbJumlah" class="tag"></span></h2>
@@ -426,5 +444,6 @@
   </template>
 
   <script src="script.js"></script>
+  <script src="auth.js"></script>
 </body>
 </html>

@@ -1289,6 +1289,7 @@ if (typeof document !== 'undefined') {
   function rtPesan(teks, salah) {
     $('rtPesan').textContent = teks;
     $('rtPesan').classList.toggle('error', !!salah);
+    bunyi(!salah);
     if (navigator.vibrate) navigator.vibrate(salah ? [80, 60, 80] : 80);
   }
 
@@ -1321,7 +1322,40 @@ if (typeof document !== 'undefined') {
     ...rtTersaring().map(r => [waktuIndo(r.waktu), r.resi, r.asal, r.kondisi, r.catatan])
   ].map(b => b.map(csvSel))));
 
-  let kamera = null, kameraProses = false, kodeAkhir = '';
+  /* ================= Suara scan ================= */
+  let audio = null;
+  function bunyiSiap() { // browser hanya mengizinkan suara setelah ada sentuhan / tombol
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audio ||= new AC();
+    if (audio.state === 'suspended') audio.resume();
+  }
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, bunyiSiap));
+  function nada(f1, f2, mulai, lama) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + mulai;
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(f1, t);
+    o.frequency.exponentialRampToValueAtTime(f2, t + lama);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + lama);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + lama);
+  }
+  function bunyi(ok) {
+    bunyiSiap();
+    if (audio) {
+      if (ok) nada(1400, 1900, 0, 0.35);                                  // tiitt
+      else { nada(700, 620, 0, 0.16); nada(420, 260, 0.19, 0.3); }        // te-tott
+    }
+    if (!window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(ok ? 'berhasil!' : 'gagal');
+    u.lang = 'id-ID'; u.pitch = 1.8; u.rate = 1.05;
+    speechSynthesis.cancel();
+    setTimeout(() => speechSynthesis.speak(u), ok ? 380 : 520);
+  }
+
+  let kamera = null, kameraProses = false, kodeAkhir = '', kodeLihat = 0, lampu = false;
   const muatPustaka = () => window.Html5Qrcode ? Promise.resolve() : new Promise((ok, gagal) => {
     const s = Object.assign(document.createElement('script'), { src: 'vendor/html5-qrcode.min.js', onload: ok });
     s.onerror = () => { s.remove(); gagal(); };
@@ -1329,10 +1363,27 @@ if (typeof document !== 'undefined') {
   });
 
   let kameraUi = null;
-  function kameraTutupUi() {
+  function kameraUiSet(buka) {
     if (!kameraUi) return;
-    $(kameraUi.kotak).hidden = true;
-    $(kameraUi.tombol).textContent = 'Scan pakai kamera';
+    $(kameraUi.kotak).hidden = !buka;
+    $(kameraUi.kotak + 'Aksi').hidden = !buka;
+    $(kameraUi.tombol).hidden = buka;
+    lampuUi(false);
+  }
+  function lampuUi(nyala) {
+    lampu = nyala;
+    const b = $(kameraUi.kotak + 'Aksi').querySelector('[data-aksi="lampu"]');
+    b.textContent = nyala ? 'Matikan lampu' : 'Nyalakan lampu';
+    b.setAttribute('aria-pressed', String(nyala));
+  }
+  async function lampuGanti() {
+    if (!kamera || kameraProses) return;
+    try {
+      const t = kamera.getRunningTrackCameraCapabilities().torchFeature();
+      if (!t.isSupported()) return toast('Lampu kamera tidak didukung di perangkat/browser ini.');
+      await t.apply(!lampu);
+      lampuUi(!lampu);
+    } catch (e) { toast('Lampu kamera tidak bisa dinyalakan.'); }
   }
 
   async function kameraStop() {
@@ -1340,25 +1391,30 @@ if (typeof document !== 'undefined') {
     const k = kamera;
     kamera = null;
     try { await k.stop(); k.clear(); } catch (e) { /* sudah berhenti */ }
-    kameraTutupUi();
+    kameraUiSet(false);
   }
 
   async function kameraMulai(ui) {
     kameraProses = true;
     kameraUi = ui;
-    $(ui.kotak).hidden = false;
-    $(ui.tombol).textContent = 'Membuka kamera…';
+    kameraUiSet(true);
+    bunyiSiap();
     try {
       await muatPustaka();
       kamera = new Html5Qrcode(ui.kotak);
       kodeAkhir = '';
       await kamera.start({ facingMode: 'environment' },
         { fps: 10, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(h * 0.5) }) },
-        kode => { if (kode !== kodeAkhir && !$('sbDialog').open) { kodeAkhir = kode; ui.terima(kode); } });
-      $(ui.tombol).textContent = 'Tutup kamera';
+        kode => {
+          if ($('sbDialog').open) return;
+          // kode yang sama diterima lagi setelah sempat hilang 2,5 detik dari kamera
+          const baru = kode !== kodeAkhir || Date.now() - kodeLihat > 2500;
+          kodeAkhir = kode; kodeLihat = Date.now();
+          if (baru) ui.terima(kode);
+        });
     } catch (e) {
       kamera = null;
-      kameraTutupUi();
+      kameraUiSet(false);
       toast('Kamera tidak bisa dibuka. Izinkan akses kamera dan pakai alamat https, atau ketik resinya.');
     }
     kameraProses = false;
@@ -1367,7 +1423,13 @@ if (typeof document !== 'undefined') {
   for (const ui of [
     { hash: '#scan', tombol: 'btnRtKamera', kotak: 'rtKamera', terima: rtSimpan },
     { hash: '#pkscan', tombol: 'btnSbKamera', kotak: 'sbKamera', terima: k => sbCek(k) }
-  ]) $(ui.tombol).addEventListener('click', () => { if (!kameraProses) kamera ? kameraStop() : kameraMulai(ui); });
+  ]) {
+    $(ui.tombol).addEventListener('click', () => { if (!kameraProses && !kamera) kameraMulai(ui); });
+    $(ui.kotak + 'Aksi').addEventListener('click', e => {
+      const aksi = e.target.closest('button')?.dataset.aksi;
+      if (aksi === 'tutup') kameraStop(); else if (aksi === 'lampu') lampuGanti();
+    });
+  }
 
   /* ================= Penjualan ================= */
 
@@ -1467,6 +1529,7 @@ if (typeof document !== 'undefined') {
     $('btnSbOk').hidden = !ok;
     $('btnSbTutup').textContent = ok ? 'Batal' : 'Tutup';
     $('sbDialog').showModal();
+    bunyi(ok);
     $('sbDialog').focus(); // agar Enter dari scanner tidak menekan OK
     if (navigator.vibrate) navigator.vibrate(ok ? 80 : [80, 60, 80]);
   }

@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /ownerClaims/{uid} {
+      // kode Owner hanya diperiksa di server
+      allow create: if request.auth.uid == uid && request.resource.data.kode == '000111';
+    }
+    match /users/{uid} {
+      allow get: if request.auth.uid == uid;
+      allow create: if request.auth.uid == uid
+        && request.resource.data.role in ['Admin', 'Packing', 'Gudang', 'Owner']
+        && (request.resource.data.role != 'Owner'
+            || exists(/databases/$(database)/documents/ownerClaims/$(uid)));
+    }
+  }
+}
