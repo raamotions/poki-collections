@@ -694,6 +694,20 @@ if (typeof document !== 'undefined') {
     return buat();
   }
 
+  // Ubah SKU otomatis versi lama (PK-0001) ke format baru
+  function skuUbahLama() {
+    const lama = db.filter(x => /^PK-\d+$/i.test(x.sku || '')).reverse();
+    for (const x of lama) {
+      dbEdit = x.id;
+      let sku = dbSkuBaru(x.nama, x.varian, x.warna);
+      // nama kembar: naikkan nomor varian sampai unik
+      while (sku && db.some(y => y !== x && y.sku === sku)) sku = sku.replace(/-(\d{3})/, (_, v) => '-' + String(+v + 1).padStart(3, '0'));
+      if (sku) { x.sku = sku; x.warna = x.warna || 'Random'; }
+    }
+    dbEdit = null;
+    if (lama.length) tulis(K_DB, db);
+  }
+
   function dbIsiForm(x = {}) {
     dbEdit = x.id || null;
     $('dbSku').value = x.sku || '';
@@ -1405,6 +1419,7 @@ if (typeof document !== 'undefined') {
   const data = baca(KUNCI, null);
   muat(Array.isArray(data?.barang) ? data.barang : [], data?.opsi);
   renderData();
+  skuUbahLama();
   isiDbSel(); dbIsiForm(); poSegarkan(); poReset();
   buka(location.hash.slice(1) || 'hitung');
 
