@@ -116,32 +116,41 @@ summary small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
   .mp{padding:8px 14px}
   .rtoko{flex-wrap:wrap}
 }
-/* ===== Layout: sidebar di kanan ===== */
-.hero .hero-row{max-width:1320px}
+/* ===== Layout: menu atas di PC, sidebar kanan di HP ===== */
+.hero .hero-row,.layout{max-width:1072px}
 .hero-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
-.menu-toggle{display:none}
-.layout{max-width:1320px;margin:0 auto;padding:0 16px;display:flex;align-items:flex-start;gap:18px}
-.content{flex:1;min-width:0}
+.menu-toggle,.sb-head{display:none}
+.layout{margin:0 auto;padding:0 16px;display:flex;flex-direction:column}
+.content{min-width:0}
 .crumb{margin:0 0 12px;font-size:.85rem;font-weight:700;color:var(--muted)}
-.sidebar{order:2;flex:0 0 250px;position:sticky;top:16px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 6px 20px #f9731614}
-.sb-head{display:none;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--orange-dark)}
-.sidebar nav{display:grid;gap:4px}
-.sidebar a{display:block;padding:10px 12px;border-radius:12px;color:var(--ink);font-weight:700;text-decoration:none}
-.sidebar a:hover{background:var(--peach)}
-.sidebar a[aria-current="page"]{background:var(--orange-dark);color:#fff}
-.sb-parent{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-weight:800;color:var(--orange-dark);background:var(--peach);border:0;border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left}
+.sidebar{order:-1;position:sticky;top:8px;z-index:10;background:#fff;border:1px solid var(--line);border-radius:18px;padding:8px;margin-bottom:14px;box-shadow:0 6px 20px #f9731614}
+.sidebar nav{display:flex;flex-wrap:wrap;gap:4px}
+.sidebar a,.sb-parent{display:flex;align-items:center;gap:8px;padding:10px 14px;border:0;border-radius:12px;background:none;font:inherit;font-weight:700;color:var(--ink);text-decoration:none;text-align:left;cursor:pointer}
+.sidebar a:hover,.sb-parent:hover,.sb-parent[aria-expanded="true"]{background:var(--peach)}
+.sidebar a[aria-current="page"],.sb-parent.aktif{background:var(--orange-dark);color:#fff}
 .sb-parent .chev{transition:transform .15s}
-.sb-parent[aria-expanded="false"] .chev{transform:rotate(-90deg)}
-.sb-sub{display:grid;gap:2px;margin:4px 0 6px 12px;padding-left:8px;border-left:2px solid var(--line)}
-@media (max-width:900px){
+.sb-parent[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.sb-sub{position:absolute;top:calc(100% - 4px);left:8px;min-width:210px;display:grid;gap:2px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 28px #3b1f0e26}
+#subRetur{left:148px}
+@media (max-width:760px){
   .layout{display:block}
   .menu-toggle{display:inline-block}
-  .sidebar{position:fixed;top:0;right:0;bottom:0;width:min(300px,86vw);z-index:30;border-radius:20px 0 0 20px;overflow-y:auto;
+  .sidebar{position:fixed;top:0;right:0;bottom:0;width:min(300px,86vw);z-index:30;margin:0;padding:14px;border-radius:20px 0 0 20px;overflow-y:auto;
     transform:translateX(105%);visibility:hidden;transition:transform .2s,visibility 0s .2s;padding-top:calc(14px + env(safe-area-inset-top))}
   .sidebar.open{transform:none;visibility:visible;transition:transform .2s}
-  .sb-head{display:flex}
+  .sidebar nav{display:grid}
+  .sb-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--orange-dark)}
+  .sb-parent{justify-content:space-between;width:100%}
+  .sb-sub{position:static;min-width:0;margin:0 0 6px 12px;padding:0 0 0 8px;border:0;border-left:2px solid var(--line);border-radius:0;box-shadow:none}
   .sb-backdrop{position:fixed;inset:0;background:#3b1f0e80;z-index:20}
 }
+@media (prefers-reduced-motion:reduce){.sidebar,.sidebar.open,.sb-parent .chev{transition:none}}
+
+/* ===== Scan Retur ===== */
+.rt-resi{margin:14px 0 8px}
+.rt-resi input{font-size:1.15rem}
+#rtKamera{margin:10px auto 0;max-width:520px;border-radius:14px;overflow:hidden}
+#rtPesan{margin:10px 0 0}
 
 /* ===== Halaman baru ===== */
 textarea{resize:vertical;min-height:64px}

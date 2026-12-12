@@ -76,7 +76,7 @@ if (typeof module !== 'undefined') module.exports = { angka, bulatkan, ongkirBer
 /* ---------- Tampilan ---------- */
 
 if (typeof document !== 'undefined') {
-  const KUNCI = 'poki-hpp-v1', K_RULES = 'poki-rules-v2', K_KAT = 'poki-kategori', K_DATA = 'poki-data', K_PO = 'poki-po', K_DB = 'poki-db', K_ADMIN = 'poki-admin';
+  const KUNCI = 'poki-hpp-v1', K_RULES = 'poki-rules-v2', K_KAT = 'poki-kategori', K_DATA = 'poki-data', K_PO = 'poki-po', K_DB = 'poki-db', K_ADMIN = 'poki-admin', K_RETUR = 'poki-retur';
   const $ = id => document.getElementById(id);
   const OPSI = ['namaGrup', 'forwarder', 'metode', 'mataUang', 'kurs', 'uangDapat'];
   const MP = [['tiktok', 'TikTok'], ['shopee', 'Shopee'], ['langsung', 'Jual langsung']];
@@ -536,11 +536,11 @@ if (typeof document !== 'undefined') {
 
   /* ================= Menu samping (kanan) & navigasi ================= */
 
-  const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN];
+  const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN, K_RETUR];
   const VIEWS = {
     hitung: ['Management', 'Kalkulator'], rules: ['Management', 'Rules'],
     data: ['Management', 'Data Barang'], po: ['Management', 'Pembuatan PO'],
-    admin: ['Admin'], packing: ['Packing'], db: ['Database Produk']
+    scan: ['Retur', 'Scan Retur'], admin: ['Admin'], packing: ['Packing'], db: ['Database Produk']
   };
   const sb = $('sidebar');
 
@@ -558,8 +558,15 @@ if (typeof document !== 'undefined') {
       if (a.dataset.view === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     $('crumb').textContent = VIEWS[v].join(' › ');
-    if (VIEWS[v][0] === 'Management') { $('subMgmt').hidden = false; $('btnMgmt').setAttribute('aria-expanded', 'true'); }
-    ({ hitung: perbarui, data: renderData, po: poSegarkan, packing: pkSegarkan, db: dbSegarkan, admin: adSegarkan })[v]?.();
+    // HP: submenu halaman aktif tetap terbuka. PC: dropdown ditutup.
+    for (const [btn, id, judul] of SUBMENU) {
+      const aktif = VIEWS[v][0] === judul;
+      $(btn).classList.toggle('aktif', aktif);
+      if (!hp.matches) subTampil(btn, id, false);
+      else if (aktif) subTampil(btn, id, true);
+    }
+    if (v !== 'scan') kameraStop();
+    ({ hitung: perbarui, data: renderData, po: poSegarkan, packing: pkSegarkan, db: dbSegarkan, admin: adSegarkan, scan: rtRender })[v]?.();
     menuTampil(false);
     window.scrollTo(0, 0);
   }
@@ -573,11 +580,22 @@ if (typeof document !== 'undefined') {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && sb.classList.contains('open')) { menuTampil(false); $('btnMenu').focus(); }
   });
-  $('btnMgmt').addEventListener('click', () => {
-    const jadiBuka = $('subMgmt').hidden;
-    $('subMgmt').hidden = !jadiBuka;
-    $('btnMgmt').setAttribute('aria-expanded', String(jadiBuka));
-  });
+  const SUBMENU = [['btnMgmt', 'subMgmt', 'Management'], ['btnRetur', 'subRetur', 'Retur']];
+  const hp = window.matchMedia('(max-width: 760px)');
+  function subTampil(btn, id, tampil) {
+    $(id).hidden = !tampil;
+    $(btn).setAttribute('aria-expanded', String(tampil));
+  }
+  const tutupDropdown = kecuali => SUBMENU.forEach(([b, s]) => { if (b !== kecuali) subTampil(b, s, false); });
+  SUBMENU.forEach(([btn, id]) => $(btn).addEventListener('click', () => {
+    const buka_ = $(id).hidden;
+    if (!hp.matches) tutupDropdown(btn);
+    subTampil(btn, id, buka_);
+  }));
+  document.addEventListener('click', e => { if (!hp.matches && !e.target.closest('#sidebar')) tutupDropdown(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !hp.matches) tutupDropdown(); });
+  sb.addEventListener('click', e => { if (e.target.closest('a') && !hp.matches) tutupDropdown(); });
+  hp.addEventListener('change', () => { menuTampil(false); tutupDropdown(); });
   window.addEventListener('hashchange', () => buka(location.hash.slice(1)));
 
   /* ================= Pembantu umum ================= */
@@ -1052,13 +1070,100 @@ if (typeof document !== 'undefined') {
   });
   $('btnPkCsv').addEventListener('click', () => { const h = pkAktif(); if (h) pkCsv(h); });
 
+  /* ================= Scan Retur ================= */
+
+  let retur = arr(K_RETUR);
+  const waktuIndo = iso => new Date(iso).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
+  const rtTersaring = () => retur.filter(r => String(r.resi).includes($('rtCari').value.trim().toUpperCase()));
+
+  function rtRender() {
+    const hari = new Date().toDateString();
+    $('rtJumlah').textContent = `${retur.length} total, ${retur.filter(r => new Date(r.waktu).toDateString() === hari).length} hari ini`;
+    $('rtBody').innerHTML = rtTersaring().map(r => `<tr><td>${esc(waktuIndo(r.waktu))}</td><td>${esc(r.resi)}</td><td class="kiri">${esc(r.asal)}</td><td class="kiri">${esc(r.kondisi)}</td><td class="kiri">${esc(r.catatan)}</td><td><button type="button" class="btn btn-danger btn-small" data-id="${esc(r.id)}">Hapus</button></td></tr>`).join('')
+      || `<tr><td colspan="6">${retur.length ? 'Resi tidak ditemukan.' : 'Belum ada retur. Scan resi pertama di atas.'}</td></tr>`;
+  }
+
+  function rtPesan(teks, salah) {
+    $('rtPesan').textContent = teks;
+    $('rtPesan').classList.toggle('error', !!salah);
+    if (navigator.vibrate) navigator.vibrate(salah ? [80, 60, 80] : 80);
+  }
+
+  function rtSimpan(teks) {
+    const resi = String(teks).trim().toUpperCase();
+    if (!resi) return rtPesan('Isi nomor resi dulu.', true);
+    const lama = retur.find(r => r.resi === resi);
+    if (lama) return rtPesan(`Resi ${resi} sudah discan pada ${waktuIndo(lama.waktu)}.`, true);
+    retur.unshift({ id: idBaru(), resi, waktu: new Date().toISOString(), asal: $('rtAsal').value, kondisi: $('rtKondisi').value, catatan: $('rtCatatan').value.trim() });
+    if (!tulis(K_RETUR, retur)) { retur.shift(); return rtPesan('Gagal menyimpan: penyimpanan browser penuh atau diblokir.', true); }
+    $('rtCatatan').value = '';
+    rtRender();
+    rtPesan(`Resi ${resi} tersimpan.`);
+  }
+
+  function rtDariKolom() { rtSimpan($('rtResi').value); $('rtResi').value = ''; $('rtResi').focus(); }
+  $('btnRtSimpan').addEventListener('click', rtDariKolom);
+  // scanner USB/Bluetooth mengetik resi lalu menekan Enter
+  $('rtResi').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); rtDariKolom(); } });
+  $('rtCari').addEventListener('input', rtRender);
+  $('rtBody').addEventListener('click', e => {
+    const id = e.target.closest('button')?.dataset.id;
+    if (!id || !confirm('Hapus data retur ini?')) return;
+    retur = retur.filter(r => r.id !== id);
+    tulis(K_RETUR, retur);
+    rtRender();
+  });
+  $('btnRtCsv').addEventListener('click', () => kirimCsv(`poki-retur-${hariIni()}.csv`, [
+    ['Waktu', 'Resi', 'Asal', 'Kondisi', 'Catatan'],
+    ...rtTersaring().map(r => [waktuIndo(r.waktu), r.resi, r.asal, r.kondisi, r.catatan])
+  ].map(b => b.map(csvSel))));
+
+  let kamera = null, kameraProses = false, kodeAkhir = '';
+  const muatPustaka = () => window.Html5Qrcode ? Promise.resolve() : new Promise((ok, gagal) => {
+    const s = Object.assign(document.createElement('script'), { src: 'vendor/html5-qrcode.min.js', onload: ok });
+    s.onerror = () => { s.remove(); gagal(); };
+    document.head.append(s);
+  });
+
+  async function kameraStop() {
+    if (!kamera || kameraProses) return;
+    const k = kamera;
+    kamera = null;
+    try { await k.stop(); k.clear(); } catch (e) { /* sudah berhenti */ }
+    $('rtKamera').hidden = true;
+    $('btnRtKamera').textContent = 'Scan pakai kamera';
+  }
+
+  async function kameraMulai() {
+    kameraProses = true;
+    $('rtKamera').hidden = false;
+    $('btnRtKamera').textContent = 'Membuka kamera…';
+    try {
+      await muatPustaka();
+      kamera = new Html5Qrcode('rtKamera');
+      kodeAkhir = '';
+      await kamera.start({ facingMode: 'environment' },
+        { fps: 10, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(h * 0.5) }) },
+        kode => { if (kode !== kodeAkhir) { kodeAkhir = kode; rtSimpan(kode); } });
+      $('btnRtKamera').textContent = 'Tutup kamera';
+    } catch (e) {
+      kamera = null;
+      $('rtKamera').hidden = true;
+      $('btnRtKamera').textContent = 'Scan pakai kamera';
+      rtPesan('Kamera tidak bisa dibuka. Izinkan akses kamera dan buka aplikasi lewat alamat https, atau ketik resinya.', true);
+    }
+    kameraProses = false;
+    if (location.hash !== '#scan') kameraStop();
+  }
+  $('btnRtKamera').addEventListener('click', () => { if (!kameraProses) kamera ? kameraStop() : kameraMulai(); });
+
   /* ================= Admin ================= */
 
   function adSegarkan() {
     document.querySelectorAll('[data-ad]').forEach(i => i.value = admin[i.dataset.ad] ?? '');
     let byte = 0;
     try { for (const k of SEMUA_KUNCI) byte += (localStorage.getItem(k) || '').length * 2; } catch (e) { /* abaikan */ }
-    $('adInfo').textContent = `Tersimpan di perangkat ini: ${grup.length} grup barang · ${po.length} PO · ${db.length} produk · sekitar ${num(byte / 1024, 1)} KB`;
+    $('adInfo').textContent = `Tersimpan di perangkat ini: ${grup.length} grup barang · ${po.length} PO · ${db.length} produk · ${retur.length} retur · sekitar ${num(byte / 1024, 1)} KB`;
   }
 
   function adInput(t) {
@@ -1072,6 +1177,7 @@ if (typeof document !== 'undefined') {
     if (k === K_KAT) return Array.isArray(v) && v.every(x => typeof x === 'string');
     if (k === K_DATA) return Array.isArray(v) && v.every(g => obj(g) && Array.isArray(g.rows));
     if (k === K_PO) return Array.isArray(v) && v.every(p => obj(p) && Array.isArray(p.items));
+    if (k === K_RETUR) return Array.isArray(v) && v.every(obj);
     if (k === K_DB) return Array.isArray(v) && v.every(obj);
     return obj(v);
   };
@@ -1101,7 +1207,7 @@ if (typeof document !== 'undefined') {
     location.reload();
   });
   $('btnHapusSemua').addEventListener('click', () => {
-    if (!confirm('Hapus SEMUA data (grup barang, PO, database produk, rules, profil)? Tidak bisa dibatalkan. Sebaiknya unduh backup dulu.')) return;
+    if (!confirm('Hapus SEMUA data (grup barang, PO, database produk, retur, rules, profil)? Tidak bisa dibatalkan. Sebaiknya unduh backup dulu.')) return;
     try { SEMUA_KUNCI.forEach(k => localStorage.removeItem(k)); } catch (err) { /* abaikan */ }
     location.reload();
   });

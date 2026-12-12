@@ -11,14 +11,15 @@ Menghitung HPP produk impor (makanan & aksesoris anjing), pembagian biaya forwar
 
 Data HP dan laptop tersimpan terpisah (tidak tersinkron).
 
-## Menu (sidebar kanan)
-Di HP, sidebar dibuka lewat tombol **Menu** di header.
+## Menu
+Di PC, menu berada di bar atas. Di HP, sidebar kanan dibuka lewat tombol **Menu** di header.
 
 - **Management**
   - **Kalkulator**: hitung HPP dan harga jual. Barang bisa diambil dari Database Produk (**+ Dari Database**) atau disimpan ke sana (**Simpan ke Database**).
   - **Rules**: biaya TikTok, Shopee, dan jual langsung.
   - **Data Barang**: satu kali "Simpan" menjadi satu grup. Dari sini bisa langsung **Buat PO** atau **Packing**.
   - **Pembuatan PO**: ambil barang dari grup (atau isi manual), isi supplier, harga satuan boleh diubah, lalu simpan, cetak/PDF, CSV, edit, hapus. Nomor otomatis `PO/YYYYMM/001`.
+- **Retur → Scan Retur**: catat resi retur dengan kamera (perlu alamat https), scanner USB/Bluetooth, atau ketik manual. Resi ganda ditolak. Data ikut dalam backup.
 - **Admin**: profil usaha (kop PO dan Packing List, awalan nomor PO, penandatangan) dan backup/pulihkan data (JSON).
 - **Packing**: packing list per grup. Dus diberi nomor berurutan, dus terakhir berisi sisa pcs, lengkap dengan volume dan berat produk.
 - **Database Produk**: daftar produk tetap (SKU, kategori, supplier, harga, isi dus, dimensi, berat).
