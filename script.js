@@ -99,6 +99,7 @@ if (typeof document !== 'undefined') {
   const popTanya = t => popup(t, { batal: true, bahaya: /hapus|ganti|ditimpa/i.test(t) });
   const popInfo = t => popup(t);
   const popMinta = t => popup(t, { batal: true, isian: true });
+  window.poki = { popTanya, toast: t => toast(t) };
   // tombol Keluar: pakai popup cute, tanpa mengubah auth.js
   document.addEventListener('click', async e => {
     if (!e.target.closest('#btnKeluar')) return;
@@ -566,6 +567,7 @@ if (typeof document !== 'undefined') {
 
   const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN, K_RETUR, K_SERI, K_JUAL];
   const VIEWS = {
+    toko: ['Etalase', 'Poki Collections'], mp: ['Admin', 'Marketplace'],
     hitung: ['Management', 'Kalkulator'], rules: ['Management', 'Rules'],
     data: ['Management', 'Data Barang'], po: ['Management', 'Pembuatan PO'],
     scan: ['Retur', 'Scan Retur'], admin: ['Admin', 'Profil & Backup'], jual: ['Admin', 'Penjualan'], packing: ['Packing', 'Packing List'], pkscan: ['Packing', 'Scan Barang'], db: ['Database Produk']

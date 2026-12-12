@@ -1,25 +1,33 @@
 /* Login Poki (Firebase Authentication + Firestore) */
-// 1) TEMPEL konfigurasi dari Firebase Console di sini
-const firebaseConfig = {
-  apiKey: "AIzaSyBkZfuBpsFiFCJ8pLWRy_Ow0KcUKP-FIb0",
-  authDomain: "poki-collections.firebaseapp.com",
-  projectId: "poki-collections",
-  storageBucket: "poki-collections.firebasestorage.app",
-  messagingSenderId: "376421079629",
-  appId: "1:376421079629:web:c64325b54ddefe6eb99a04"
-};
-
 (() => {
   const $ = id => document.getElementById(id);
   const SESI = 'poki-sesi';
   let daftar = false, sibuk = false, auth, db;
-  const pesan = t => { $('lgPesan').textContent = t; };
+  const CFG = window.FIREBASE_CONFIG || {};
+  const pesan = (t, jenis = 'gagal') => {
+    $('lgPesan').textContent = t ? `${{ gagal: '😿', sukses: '🎉', proses: '⏳' }[jenis]} ${t}` : '';
+    $('lgPesan').className = `notice status ${jenis}`;
+    if (t) $('lgPesan').scrollIntoView({ block: 'nearest' });
+  };
+  // Firestore yang belum dibuat membuat permintaan menggantung: batasi 15 detik
+  const batas = janji => Promise.race([janji, new Promise((_, no) => setTimeout(() => no({ code: 'waktu-habis' }), 15000))]);
   const masuk = p => {
+    const pelanggan = p?.role === 'Customer';
+    document.body.classList.toggle('pelanggan', pelanggan);
+    if (pelanggan) location.hash = 'toko';
+    else if (location.hash === '#toko' && p) location.hash = 'hitung';
     document.body.classList.remove('terkunci');
+    pesan('');
+    document.dispatchEvent(new CustomEvent('poki-masuk', { detail: p }));
+    if (p) window.poki?.toast(`Berhasil masuk. Halo, ${p.nama.split(' ')[0]}! 🐾`);
     $('btnKeluar').hidden = !p;
     if (p) $('btnKeluar').textContent = `Keluar (${p.nama.split(' ')[0]}, ${p.role})`;
   };
-  const kunci = () => { document.body.classList.add('terkunci'); $('btnKeluar').hidden = true; };
+  const kunci = () => {
+    document.body.classList.add('terkunci'); document.body.classList.remove('pelanggan'); $('btnKeluar').hidden = true;
+    document.dispatchEvent(new CustomEvent('poki-masuk', { detail: null }));
+  };
+  window.addEventListener('hashchange', () => { if (document.body.classList.contains('pelanggan') && location.hash !== '#toko') location.hash = 'toko'; });
 
   $('lgNama').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase(); });
   $('lgUser').addEventListener('input', e => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, ''); });
@@ -45,29 +53,36 @@ const firebaseConfig = {
     'auth/invalid-credential': 'Username atau password salah.',
     'auth/network-request-failed': 'Tidak ada koneksi internet.',
     'auth/too-many-requests': 'Terlalu banyak percobaan. Coba lagi nanti.',
-    'permission-denied': 'Kode Owner salah atau Rules Firestore belum dipasang.'
+    'permission-denied': 'Ditolak Firestore. Cek kode Owner dan pastikan Rules terbaru sudah di-Publish.',
+    'auth/operation-not-allowed': 'Email/Password belum diaktifkan di Firebase Authentication.',
+    'auth/unauthorized-domain': 'Domain ini belum ditambahkan di Authorized domains.',
+    'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'apiKey di firebase-config.js salah.',
+    'auth/configuration-not-found': 'Authentication belum diaktifkan di Firebase.',
+    'waktu-habis': 'Server tidak merespons. Cek internet dan pastikan Firestore Database sudah dibuat.'
   };
 
   $('loginForm').addEventListener('submit', async e => {
     e.preventDefault();
-    if (!auth || sibuk) return;
+    if (sibuk) return;
+    if (!auth) return pesan('Firebase belum siap. Cek isi firebase-config.js dan koneksi internet.');
     const user = $('lgUser').value, pass = $('lgPass').value, nama = $('lgNama').value.trim().toUpperCase(), role = $('lgRole').value, kode = $('lgKode').value;
     if (!user || pass.length < 6) return pesan('Isi username dan password (minimal 6 karakter).');
     if (daftar && !nama) return pesan('Isi nama.');
     if (daftar && role === 'Owner' && !/^\d{6}$/.test(kode)) return pesan('Masukkan 6 angka kode Owner.');
     const email = `${user}@poki.app`; // username disimpan sebagai email semu
-    sibuk = true; $('btnLogin').disabled = true; pesan('');
+    sibuk = true; $('btnLogin').disabled = true; pesan(daftar ? 'Sedang mendaftarkan akun…' : 'Sedang masuk…', 'proses');
     let baru;
     try {
       if (daftar) {
-        baru = (await auth.createUserWithEmailAndPassword(email, pass)).user;
-        if (role === 'Owner') await db.doc(`ownerClaims/${baru.uid}`).set({ kode });
-        await db.doc(`users/${baru.uid}`).set({ nama, username: user, role });
+        baru = (await batas(auth.createUserWithEmailAndPassword(email, pass))).user;
+        if (role === 'Owner') await batas(db.doc(`ownerClaims/${baru.uid}`).set({ kode }));
+        await batas(db.doc(`users/${baru.uid}`).set({ nama, username: user, role }));
+        pesan('Akun berhasil dibuat!', 'sukses');
         sibuk = false;
         await muatProfil(baru);
       } else {
         sibuk = false;
-        await auth.signInWithEmailAndPassword(email, pass);
+        await batas(auth.signInWithEmailAndPassword(email, pass));
       }
       $('lgPass').value = $('lgKode').value = '';
     } catch (err) {
@@ -82,10 +97,10 @@ const firebaseConfig = {
     try { p = JSON.parse(localStorage.getItem(SESI)); } catch (e) { /* abaikan */ }
     if (p?.uid !== u.uid) p = null;
     try {
-      const d = await db.doc(`users/${u.uid}`).get();
+      const d = await batas(db.doc(`users/${u.uid}`).get());
       p = d.exists ? { ...d.data(), uid: u.uid } : null;
     } catch (e) { /* offline: pakai sesi tersimpan */ }
-    if (!p) { pesan('Profil akun tidak ditemukan.'); return auth.signOut(); }
+    if (!p) { await auth.signOut(); return pesan('Profil akun tidak ditemukan. Pastikan Firestore sudah dibuat dan Rules di-Publish.'); }
     try { localStorage.setItem(SESI, JSON.stringify(p)); } catch (e) { /* abaikan */ }
     masuk(p);
   }
@@ -97,10 +112,10 @@ const firebaseConfig = {
     { src: `https://www.gstatic.com/firebasejs/10.12.2/firebase-${n}-compat.js`, onload: ok, onerror: gagal })));
 
   (async () => {
-    if (!FIREBASE_CONFIG.apiKey) { $('btnLewati').hidden = false; return pesan('Firebase belum disambungkan.'); }
+    if (!CFG.apiKey) { $('btnLewati').hidden = false; return pesan('Firebase belum disambungkan.'); }
     try {
       await muat('app'); await muat('auth'); await muat('firestore');
-      firebase.initializeApp(FIREBASE_CONFIG);
+      firebase.initializeApp(CFG);
       auth = firebase.auth(); db = firebase.firestore();
       auth.onAuthStateChanged(u => { if (!u) kunci(); else if (!sibuk) muatProfil(u); });
     } catch (e) { pesan('Firebase gagal dimuat. Cek internet lalu muat ulang.'); }

@@ -259,3 +259,17 @@ body.terkunci #login{min-height:100dvh}
 #loginForm h2{font-size:1.4rem}
 #loginForm .btn-primary{background:linear-gradient(100deg,#ea580c,#fb923c);padding:13px}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}}
+
+/* ===== Status login ===== */
+.status{padding:10px 14px;border-radius:16px;font-weight:800;text-align:center}
+.status.gagal{background:#fee2e2;color:var(--red)}.status.sukses{background:#dcfce7;color:var(--green)}.status.proses{background:var(--peach);color:var(--orange-dark)}
+.toast{z-index:50}
+/* ===== Etalase ===== */
+body.pelanggan .sidebar,body.pelanggan .menu-toggle,body.pelanggan .crumb,body.pelanggan .hero p,body.pelanggan .view:not(#view-toko){display:none!important}
+#tkCari{border-radius:99px;padding:13px 20px;margin-bottom:14px}
+.etalase{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.produk{background:#fff;border:2px solid #ffe4cc;border-radius:26px;padding:10px;display:flex;flex-direction:column;gap:5px;min-width:0;overflow-wrap:anywhere;box-shadow:0 8px 20px #f9731618}
+.produk img,.produk .kosong{width:100%;aspect-ratio:1;object-fit:cover;border-radius:18px;background:var(--peach);display:grid;place-items:center;font-size:3rem}
+.produk h3{margin:0;font-size:.95rem}.produk p{margin:0;font-size:.8rem;color:var(--muted)}
+.produk .harga{font-size:1.2rem;font-weight:800;color:var(--orange-dark)}
+.pratinjau{display:block;max-width:160px;border-radius:20px;margin:10px 0}

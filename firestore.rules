@@ -5,10 +5,18 @@ service cloud.firestore {
       // kode Owner hanya diperiksa di server
       allow create: if request.auth.uid == uid && request.resource.data.kode == '000111';
     }
+    function akun() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    match /etalase/{id} {
+      allow read: if request.auth != null;
+      // Owner langsung boleh; Admin harus diberi field disetujui = true lewat Console
+      allow write: if request.auth != null && (akun().role == 'Owner'
+        || (akun().role == 'Admin' && akun().get('disetujui', false) == true));
+    }
     match /users/{uid} {
       allow get: if request.auth.uid == uid;
       allow create: if request.auth.uid == uid
-        && request.resource.data.role in ['Admin', 'Packing', 'Gudang', 'Owner']
+        && request.resource.data.role in ['Admin', 'Packing', 'Gudang', 'Owner', 'Customer']
+        && request.resource.data.keys().hasOnly(['nama', 'username', 'role'])
         && (request.resource.data.role != 'Owner'
             || exists(/databases/$(database)/documents/ownerClaims/$(uid)));
     }
