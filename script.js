@@ -124,7 +124,7 @@ if (typeof document !== 'undefined') {
   let grup = baca(K_DATA, []);
   const arr = k => { const v = baca(k, []); return Array.isArray(v) ? v : []; };
   let po = arr(K_PO), db = arr(K_DB);
-  const admin = { nama: 'Poki Collections', alamat: '', telp: '', email: '', poPrefix: 'PO', tujuan: '', ...(baca(K_ADMIN, {}) || {}) };
+  const admin = { nama: 'Poki Collections', alamat: '', telp: '', email: '', tujuan: '', ...(baca(K_ADMIN, {}) || {}) };
 
   const rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
   const rp2 = n => 'Rp ' + n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
@@ -659,15 +659,48 @@ if (typeof document !== 'undefined') {
   let dbEdit = null;
   const formKosong = b => ['nama', 'harga', 'qty', 'isi', 'berat', 'p', 'l', 't', 'pasar'].every(k => !String(b[k] ?? '').trim());
 
-  function dbSkuBaru() {
-    const maks = db.reduce((m, x) => { const n = /^PK-(\d+)$/i.exec(x.sku || ''); return n ? Math.max(m, +n[1]) : m; }, 0);
-    return 'PK-' + String(maks + 1).padStart(4, '0');
+  // SKU: MAINAJGBLN-VVVCCC (VVV = varian, CCC = warna; 001 = Random)
+  let skuManual = false;
+  const POLA_SKU = /^([\p{L}\p{N}]+)-(\d{3})(\d{3})$/u;
+  const kecil = t => String(t || '').trim().toLowerCase();
+
+  function skuDasar(nama) {
+    const kata = String(nama).toUpperCase().match(/[\p{L}\p{N}]+/gu) || [];
+    return kata.map((k, i) => {
+      if (!i) return k.slice(0, 4);
+      const x = k.replace(/N(?=[B-DF-HJ-NP-TV-Z])/g, '');
+      return (x[0] + x.slice(1).replace(/[AIUEO]/g, '')).slice(0, 3);
+    }).join('');
+  }
+
+  function dbSkuBaru(nama, varian, warna) {
+    const dasar = skuDasar(nama);
+    if (!dasar) return '';
+    const lain = db.filter(x => x.id !== dbEdit).map(x => ({ x, m: String(x.sku).toUpperCase().match(POLA_SKU) })).filter(o => o.m);
+    const sedasar = lain.filter(o => o.m[1] === dasar);
+    let c = 1;
+    if (kecil(warna) && kecil(warna) !== 'random') {
+      const ada = lain.find(o => kecil(o.x.warna) === kecil(warna));
+      c = ada ? +ada.m[3] : lain.reduce((m, o) => Math.max(m, +o.m[3]), 1) + 1;
+    }
+    let v = 0;
+    if (kecil(varian)) {
+      const ada = sedasar.find(o => kecil(o.x.nama) === kecil(nama) && kecil(o.x.varian) === kecil(varian));
+      v = ada ? +ada.m[2] : sedasar.reduce((m, o) => Math.max(m, +o.m[2]), 0) + 1;
+    }
+    const buat = () => `${dasar}-${String(v).padStart(3, '0')}${String(c).padStart(3, '0')}`;
+    // nama berbeda dengan singkatan sama: geser nomor varian
+    while (sedasar.some(o => o.x.sku.toUpperCase() === buat() && kecil(o.x.nama) !== kecil(nama))) v++;
+    return buat();
   }
 
   function dbIsiForm(x = {}) {
     dbEdit = x.id || null;
     $('dbSku').value = x.sku || '';
     $('dbNama').value = x.nama || '';
+    $('dbVarian').value = x.varian || '';
+    $('dbWarna').value = x.warna === 'Random' ? '' : x.warna || '';
+    skuManual = !!x.sku;
     isiKategori($('dbKategori'), x.kategori);
     $('dbSupplier').value = x.supplier || '';
     $('dbMata').value = x.mata === 'CNY' ? 'CNY' : 'IDR';
@@ -683,11 +716,11 @@ if (typeof document !== 'undefined') {
 
   function dbSimpan() {
     const rec = {
-      nama: $('dbNama').value.trim(), kategori: $('dbKategori').value, supplier: $('dbSupplier').value.trim(), mata: $('dbMata').value,
+      nama: $('dbNama').value.trim(), varian: $('dbVarian').value.trim(), warna: $('dbWarna').value.trim() || 'Random', kategori: $('dbKategori').value, supplier: $('dbSupplier').value.trim(), mata: $('dbMata').value,
       harga: angka($('dbHarga').value), isi: angka($('dbIsi').value), berat: angka($('dbBerat').value),
       p: angka($('dbP').value), l: angka($('dbL').value), t: angka($('dbT').value)
     };
-    const sku = $('dbSku').value.trim() || (dbEdit && db.find(x => x.id === dbEdit)?.sku) || dbSkuBaru();
+    const sku = $('dbSku').value.trim() || (dbEdit && db.find(x => x.id === dbEdit)?.sku) || dbSkuBaru(rec.nama, rec.varian, rec.warna);
     const salah = !rec.nama ? 'Isi nama produk.'
       : ['harga', 'isi', 'berat', 'p', 'l', 't'].some(k => !(rec[k] >= 0)) ? 'Harga, isi, berat dan dimensi harus berupa angka 0 atau lebih.'
       : !Number.isInteger(rec.isi) ? 'Isi per dus harus bilangan bulat.'
@@ -712,7 +745,7 @@ if (typeof document !== 'undefined') {
     if (ada) {
       if (!confirm(`"${ada.nama}" sudah ada di Database Produk. Perbarui datanya?`)) return;
       Object.assign(ada, rec);
-    } else db.unshift({ id: idBaru(), sku: dbSkuBaru(), supplier: '', ...rec });
+    } else db.unshift({ id: idBaru(), sku: dbSkuBaru(nama), supplier: '', warna: 'Random', ...rec });
     tulis(K_DB, db); isiDbSel();
     toast('Tersimpan ke Database Produk.');
   }
@@ -747,7 +780,7 @@ if (typeof document !== 'undefined') {
     const daftar = db.filter(x => !q || `${x.sku} ${x.nama} ${x.kategori} ${x.supplier}`.toLowerCase().includes(q));
     $('dbJumlah').textContent = db.length ? (q ? `${daftar.length} / ${db.length}` : String(db.length)) : '';
     $('dbBody').innerHTML = daftar.length ? daftar.map(x => `<tr>
-      <td class="kiri">${esc(x.sku)}</td><td class="kiri">${esc(x.nama)}</td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${esc(x.supplier || '–')}</td>
+      <td class="kiri">${esc(x.sku)}</td><td class="kiri">${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))}</td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${esc(x.supplier || '–')}</td>
       <td class="kanan">${x.harga > 0 ? uangMata(x.harga, x.mata) : '–'}</td>
       <td class="kanan">${x.isi > 0 ? num(x.isi) : '–'}</td>
       <td class="kanan">${x.p > 0 && x.l > 0 && x.t > 0 ? `${num(x.p, 2)} × ${num(x.l, 2)} × ${num(x.t, 2)}` : '–'}</td>
@@ -762,6 +795,8 @@ if (typeof document !== 'undefined') {
 
   function dbInput(t) {
     if (t.id !== 'dbCari') $('dbPesan').textContent = '';
+    if (t.id === 'dbSku') skuManual = !!t.value.trim();
+    if (['dbNama', 'dbVarian', 'dbWarna'].includes(t.id) && !skuManual) $('dbSku').value = dbSkuBaru($('dbNama').value, $('dbVarian').value, $('dbWarna').value);
     if (t.id === 'dbMata') { $('dbHarga').dataset.sim = simMata(t.value); formatUang($('dbHarga')); }
     else if (t.id === 'dbCari') dbRender();
   }
@@ -789,13 +824,25 @@ if (typeof document !== 'undefined') {
 
   let poEdit = null;
 
-  // Format: AWALAN-YYMMDD-001. Nomor urut terus bertambah mengikuti PO yang sudah disimpan.
+  // Format: PO-Supplier-YYYYMMDD0001. Nomor urut terpisah untuk tiap supplier.
   let pdfPo = [];
-  function poNomorBaru(iso) {
-    const pre = String(admin.poPrefix || 'PO').trim() || 'PO';
-    const maks = [...po, ...pdfPo].reduce((m, x) => Math.max(m, +(String(x.nomor).match(/-\d{6}-(\d+)$/)?.[1] || 0)), baca(K_SERI, {}).n || 0);
-    return `${pre}-${(iso || hariIni()).slice(2).replace(/-/g, '')}-${String(maks + 1).padStart(3, '0')}`;
+  const POLA_PO = /^PO-(.+)-\d{8}(\d{4,})$/;
+  const seriKunci = nomor => { const m = String(nomor).match(POLA_PO); return m ? [m[1].toLowerCase(), +m[2]] : null; };
+  function poNomorBaru(iso, supplier) {
+    const nama = String(supplier || '').replace(/[^\p{L}\p{N}]+/gu, '');
+    if (!nama) return '';
+    const kunci = nama.toLowerCase();
+    const maks = [...po, ...pdfPo].reduce((m, x) => { const k = seriKunci(x.nomor); return k && k[0] === kunci ? Math.max(m, k[1]) : m; }, baca(K_SERI, {})[kunci] || 0);
+    return `PO-${nama}-${(iso || hariIni()).replace(/-/g, '')}${String(maks + 1).padStart(4, '0')}`;
   }
+  function seriCatat(nomor) {
+    const k = seriKunci(nomor);
+    if (!k) return;
+    const s = baca(K_SERI, {});
+    s[k[0]] = Math.max(s[k[0]] || 0, k[1]);
+    tulis(K_SERI, s);
+  }
+  const poNomorIsi = () => { if (!poEdit) $('poNomor').value = poNomorBaru($('poTanggal').value, $('poSupplier').value); };
 
   function poSimbol() {
     document.querySelectorAll('#poItems [data-p="harga"]').forEach(i => { i.dataset.sim = simMata($('poMata').value); formatUang(i); });
@@ -861,8 +908,8 @@ if (typeof document !== 'undefined') {
     ['poKontak', 'poCatatan'].forEach(id => $(id).value = '');
     $('poSupplier').value = admin.tujuan;
     $('poMata').value = 'IDR';
-    $('poNomor').value = poNomorBaru();
     $('poTanggal').value = hariIni();
+    poNomorIsi();
     $('poItems').innerHTML = '';
     poBaris(); poHitung();
     $('poPesan').textContent = '';
@@ -915,6 +962,7 @@ if (typeof document !== 'undefined') {
     const baru = lama ? po.map(x => x.id === rec.id ? rec : x) : [rec, ...po];
     if (!tulis(K_PO, baru)) { $('poPesan').textContent = 'Gagal menyimpan: penyimpanan browser penuh atau diblokir.'; return; }
     po = baru;
+    seriCatat(nomor);
     poReset(); poSegarkan();
     toast(`PO ${nomor} tersimpan.`);
   }
@@ -962,6 +1010,7 @@ if (typeof document !== 'undefined') {
       poIsiDariGrup(t.value);
       return;
     }
+    if (t.id === 'poSupplier' || t.id === 'poTanggal') poNomorIsi();
     if (t.id === 'poMata') poSimbol();
     poHitung();
   }
@@ -1088,7 +1137,7 @@ if (typeof document !== 'undefined') {
   });
 
   function ssPesan(teks, salah) { $('ssPesan').textContent = teks; $('ssPesan').classList.toggle('error', !!salah); }
-  const ssNomorIsi = () => { $('ssNomor').value = poNomorBaru($('ssTanggal').value); };
+  const ssNomorIsi = () => { $('ssNomor').value = poNomorBaru($('ssTanggal').value, $('ssTujuan').value); };
 
   async function ssSegarkan() {
     try { pdfPo = (await pdfDb('readonly', t => t.getAll())).sort((a, b) => b.dibuat - a.dibuat); }
@@ -1096,7 +1145,7 @@ if (typeof document !== 'undefined') {
     if (!$('ssTanggal').value) $('ssTanggal').value = hariIni();
     if (!$('ssTujuan').value) $('ssTujuan').value = admin.tujuan;
     ssNomorIsi();
-    if (!poEdit) $('poNomor').value = poNomorBaru($('poTanggal').value);
+    poNomorIsi();
     $('ssBody').innerHTML = pdfPo.map(p => `<tr><td>${esc(p.nomor)}</td><td>${esc(p.tujuan)}</td><td>${p.halaman}</td><td><button type="button" class="btn btn-primary btn-small" data-ss="unduh" data-id="${esc(p.id)}">Unduh PDF</button><button type="button" class="btn btn-danger btn-small" data-ss="hapus" data-id="${esc(p.id)}">Hapus</button></td></tr>`).join('')
       || '<tr><td colspan="4">Belum ada PDF. Unggah screenshot lalu tekan Submit PO.</td></tr>';
   }
@@ -1168,7 +1217,7 @@ if (typeof document !== 'undefined') {
 
   $('ssFile').addEventListener('change', e => { ssTambah(e.target.files); e.target.value = ''; });
   document.addEventListener('paste', e => { if (location.hash === '#po' && e.clipboardData.files.length) ssTambah(e.clipboardData.files); });
-  $('ssTanggal').addEventListener('change', ssNomorIsi);
+  ['ssTanggal', 'ssTujuan'].forEach(id => $(id).addEventListener('input', ssNomorIsi));
   $('ssDaftar').addEventListener('click', e => {
     const d = e.target.closest('button')?.dataset;
     if (!d) return;
@@ -1179,16 +1228,16 @@ if (typeof document !== 'undefined') {
   $('btnSsSubmit').addEventListener('click', async () => {
     const tanggal = $('ssTanggal').value, tujuan = $('ssTujuan').value.trim();
     if (!tanggal) return ssPesan('Isi tanggal PO.', true);
-    if (!tujuan) return ssPesan('Isi PO ditujukan untuk.', true);
+    if (!poNomorBaru(tanggal, tujuan)) return ssPesan('Isi PO ditujukan untuk.', true);
     if (!ssGambar.length) return ssPesan('Unggah minimal satu screenshot.', true);
     $('btnSsSubmit').disabled = true;
     ssPesan('Membuat PDF…');
     try {
-      const info = { nomor: poNomorBaru(tanggal), tanggal, tujuan }, halaman = [];
+      const info = { nomor: poNomorBaru(tanggal, tujuan), tanggal, tujuan }, halaman = [];
       for (const [i, g] of ssGambar.entries()) halaman.push(await ssHalaman(g, i + 1, info));
       const p = { ...info, id: idBaru(), dibuat: Date.now(), halaman: halaman.length, blob: buatPdf(halaman) };
       await pdfDb('readwrite', t => t.put(p));
-      tulis(K_SERI, { n: +info.nomor.split('-').pop() });
+      seriCatat(info.nomor);
       ssGambar.forEach(g => URL.revokeObjectURL(g.url));
       ssGambar = [];
       ssTampil();

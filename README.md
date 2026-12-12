@@ -18,12 +18,12 @@ Di PC, menu berada di bar atas. Di HP, sidebar kanan dibuka lewat tombol **Menu*
   - **Kalkulator**: hitung HPP dan harga jual. Barang bisa diambil dari Database Produk (**+ Dari Database**) atau disimpan ke sana (**Simpan ke Database**).
   - **Rules**: biaya TikTok, Shopee, dan jual langsung.
   - **Data Barang**: satu kali "Simpan" menjadi satu grup. Dari sini bisa langsung **Buat PO** atau **Packing**.
-  - **Pembuatan PO**: ambil barang dari grup (atau isi manual), isi supplier, harga satuan boleh diubah, lalu simpan, cetak/PDF, CSV, edit, hapus. Nomor otomatis `PO-YYMMDD-001`.
+  - **Pembuatan PO**: ambil barang dari grup (atau isi manual), isi supplier, harga satuan boleh diubah, lalu simpan, cetak/PDF, CSV, edit, hapus. Nomor otomatis `PO-Supplier-YYYYMMDD0001`.
 - **Retur → Scan Retur**: catat resi retur dengan kamera (perlu alamat https), scanner USB/Bluetooth, atau ketik manual. Resi ganda ditolak. Data ikut dalam backup.
-- **PO dari screenshot** (di Pembuatan PO): unggah gambar, Submit, lalu PDF bernama `PO-YYMMDD-001.pdf` tersimpan di Data PDF. PDF tidak ikut backup JSON, jadi simpan file unduhannya.
-- **Admin**: profil usaha (kop PO dan Packing List, awalan nomor PO, PO ditujukan untuk) dan backup/pulihkan data (JSON).
+- **PO dari screenshot** (di Pembuatan PO): unggah gambar, Submit, lalu PDF bernama `PO-Supplier-YYYYMMDD0001.pdf` tersimpan di Data PDF. PDF tidak ikut backup JSON, jadi simpan file unduhannya.
+- **Admin**: profil usaha (kop PO dan Packing List, PO ditujukan untuk) dan backup/pulihkan data (JSON).
 - **Packing**: packing list per grup. Dus diberi nomor berurutan, dus terakhir berisi sisa pcs, lengkap dengan volume dan berat produk.
-- **Database Produk**: daftar produk tetap (SKU, kategori, supplier, harga, isi dus, dimensi, berat).
+- **Database Produk**: daftar produk tetap (SKU otomatis `MAINAJGBLN-000001`: 3 angka varian + 3 angka warna, 001 = Random; kategori, supplier, harga, isi dus, dimensi, berat).
 
 Grup yang disimpan dengan versi lama belum punya data harga, isi dus, dimensi, dan berat. PO tetap bisa dibuat (harga diisi manual), tetapi Packing meminta grup dihitung ulang dan disimpan lagi.
 

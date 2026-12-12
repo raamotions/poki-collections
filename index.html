@@ -124,7 +124,7 @@
         <section class="card">
           <h2>PO dari screenshot</h2>
           <div class="grid">
-            <label>Nomor PO <input id="ssNomor" readonly></label>
+            <label>Nomor PO <input id="ssNomor" readonly placeholder="isi tujuan dulu"></label>
             <label>Tanggal <input id="ssTanggal" type="date"></label>
             <label class="wide">PO ditujukan untuk <input id="ssTujuan"></label>
           </div>
@@ -147,7 +147,7 @@
             <label class="wide">Ambil barang dari grup (Data Barang)
               <select id="poGrup"></select>
             </label>
-            <label>Nomor PO <input id="poNomor"></label>
+            <label>Nomor PO <input id="poNomor" placeholder="isi supplier dulu"></label>
             <label>Tanggal <input id="poTanggal" type="date"></label>
             <label class="wide">Nama supplier <input id="poSupplier" placeholder="mis. Guangzhou Pet Supplies Co."></label>
             <label class="wide">Alamat / kontak supplier <textarea id="poKontak" rows="2"></textarea></label>
@@ -222,8 +222,7 @@
             <label class="wide">Alamat <textarea data-ad="alamat" rows="2"></textarea></label>
             <label>Telepon <input data-ad="telp" inputmode="tel"></label>
             <label>Email <input data-ad="email" inputmode="email"></label>
-            <label>Awalan nomor PO <input data-ad="poPrefix" maxlength="10"></label>
-            <label>PO ditujukan untuk <input data-ad="tujuan" placeholder="mis. Taotao"></label>
+                        <label>PO ditujukan untuk <input data-ad="tujuan" placeholder="mis. Taotao"></label>
           </div>
         </section>
 
@@ -260,8 +259,10 @@
         <section class="card">
           <h2 id="dbJudul">Tambah produk</h2>
           <div class="grid">
-            <label>SKU <input id="dbSku" placeholder="otomatis bila kosong"></label>
-            <label class="wide">Nama produk <input id="dbNama" placeholder="mis. Snack anjing"></label>
+            <label class="wide">Nama produk <input id="dbNama" placeholder="mis. Mainan Anjing Balon"></label>
+            <label>Varian <input id="dbVarian" placeholder="kosong = tanpa varian"></label>
+            <label>Warna <input id="dbWarna" placeholder="kosong = Random"></label>
+            <label class="wide">SKU (otomatis, bisa diedit) <input id="dbSku" autocapitalize="characters"></label>
             <label class="wide">Kategori
               <span class="row"><select id="dbKategori"></select><button type="button" id="btnDbKat" class="btn btn-ghost btn-small" title="Tambah kategori" aria-label="Tambah kategori">+</button></span>
             </label>
