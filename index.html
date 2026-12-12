@@ -18,107 +18,274 @@
         <h1>Poki Collections</h1>
         <p>Hitung HPP, ongkos forwarder &amp; harga jual produk anjing</p>
       </div>
-      <button type="button" id="btnInstall" class="btn btn-light" hidden>Pasang aplikasi</button>
+      <div class="hero-actions">
+        <button type="button" id="btnInstall" class="btn btn-light" hidden>Pasang aplikasi</button>
+        <button type="button" id="btnMenu" class="btn btn-light menu-toggle" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
+      </div>
     </div>
-    <nav class="wrap tabs">
-      <button type="button" class="btn tab" data-view="hitung" aria-current="page">Kalkulator</button>
-      <button type="button" class="btn tab" data-view="data">Data Produk</button>
-      <button type="button" class="btn tab" data-view="rules">Rules</button>
-    </nav>
   </header>
 
-  <main class="wrap">
-    <div id="view-hitung" class="view">
-      <section class="card">
-        <h2>1. Biaya pengiriman</h2>
-        <div class="grid">
-          <label class="wide">Nama grup / pengiriman
-            <input id="namaGrup" placeholder="mis. Kiriman Januari">
-          </label>
-          <label>Biaya forwarder
-            <input id="forwarder" class="uang" inputmode="decimal" placeholder="Rp 6.000.000">
-          </label>
-          <label class="wide">Forwarder dibagi berdasarkan
-            <select id="metode">
-              <option value="cbm">Volume / CBM (disarankan)</option>
-              <option value="qty">Jumlah pcs</option>
-              <option value="nilai">Nilai barang</option>
-            </select>
-          </label>
-          <label>Mata uang harga barang
-            <select id="mataUang">
-              <option value="IDR">Rupiah (Rp)</option>
-              <option value="CNY">Yuan China (¥)</option>
-            </select>
-          </label>
-          <label id="wrapKurs" hidden>Kurs 1 Yuan
-            <input id="kurs" class="uang" inputmode="decimal" placeholder="Rp 2.250">
-          </label>
-        </div>
-      </section>
+  <div class="layout">
+    <main class="content">
+      <p id="crumb" class="crumb"></p>
 
-      <section class="card">
-        <div class="card-head">
-          <h2>2. Daftar barang</h2>
-          <button type="button" id="btnContoh" class="btn btn-ghost">Isi contoh</button>
-        </div>
-        <div id="daftar"></div>
-        <button type="button" id="btnTambah" class="btn btn-primary btn-block">+ Tambah barang</button>
-      </section>
-
-      <section class="card">
-        <h2>3. Marketplace</h2>
-        <div class="grid">
-          <label class="wide">Uang dapat per pcs (untung bersih)
-            <input id="uangDapat" class="uang" inputmode="decimal" placeholder="Rp 5.000">
-          </label>
-        </div>
-        <p class="hint">Harga jual dihitung mundur: HPP + uang dapat + semua beban marketplace. Persentase biaya, kemasan, tarif pengiriman per berat, dan daftar toko diatur di menu Rules.</p>
-      </section>
-
-      <section class="card" aria-live="polite">
-        <h2>4. Hasil HPP</h2>
-        <p id="pesan" class="notice"></p>
-        <div id="hasil" hidden>
-          <div class="stats" id="ringkasan"></div>
-          <div id="hasilBarang"></div>
-          <div class="actions">
-            <button type="button" id="btnSubmit" class="btn btn-primary">Simpan ke Data Produk</button>
-            <button type="button" id="btnCsv" class="btn btn-ghost">Unduh Excel (CSV)</button>
-            <button type="button" id="btnCetak" class="btn btn-ghost">Cetak / simpan PDF</button>
-            <button type="button" id="btnReset" class="btn btn-danger">Hapus semua</button>
+      <!-- ================= KALKULATOR ================= -->
+      <div id="view-hitung" class="view">
+        <section class="card">
+          <h2>1. Biaya pengiriman</h2>
+          <div class="grid">
+            <label class="wide">Nama grup / pengiriman
+              <input id="namaGrup" placeholder="mis. Kiriman Januari">
+            </label>
+            <label>Biaya forwarder
+              <input id="forwarder" class="uang" inputmode="decimal" placeholder="Rp 6.000.000">
+            </label>
+            <label class="wide">Forwarder dibagi berdasarkan
+              <select id="metode">
+                <option value="cbm">Volume / CBM (disarankan)</option>
+                <option value="qty">Jumlah pcs</option>
+                <option value="nilai">Nilai barang</option>
+              </select>
+            </label>
+            <label>Mata uang harga barang
+              <select id="mataUang">
+                <option value="IDR">Rupiah (Rp)</option>
+                <option value="CNY">Yuan China (¥)</option>
+              </select>
+            </label>
+            <label id="wrapKurs" hidden>Kurs 1 Yuan
+              <input id="kurs" class="uang" inputmode="decimal" placeholder="Rp 2.250">
+            </label>
           </div>
-        </div>
-      </section>
-    </div>
+        </section>
 
-    <div id="view-data" class="view" hidden>
-      <section class="card">
-        <h2>Data Produk</h2>
-        <div id="dataList"></div>
-      </section>
-    </div>
+        <section class="card">
+          <div class="card-head">
+            <h2>2. Daftar barang</h2>
+            <button type="button" id="btnContoh" class="btn btn-ghost">Isi contoh</button>
+          </div>
+          <div class="db-pick">
+            <select id="dbPilih" aria-label="Pilih produk dari Database Produk"></select>
+            <button type="button" id="btnDariDb" class="btn btn-ghost">+ Dari Database</button>
+          </div>
+          <div id="daftar"></div>
+          <button type="button" id="btnTambah" class="btn btn-primary btn-block">+ Tambah barang</button>
+        </section>
 
-    <div id="view-rules" class="view" hidden>
-      <section class="card hcard">
-        <div class="mp-tabs">
-          <button type="button" class="btn mp" data-mp="tiktok" aria-pressed="true">TikTok</button>
-          <button type="button" class="btn mp" data-mp="shopee" aria-pressed="false">Shopee</button>
-          <button type="button" class="btn mp" data-mp="langsung" aria-pressed="false">Jual Langsung</button>
+        <section class="card">
+          <h2>3. Marketplace</h2>
+          <div class="grid">
+            <label class="wide">Uang dapat per pcs (untung bersih)
+              <input id="uangDapat" class="uang" inputmode="decimal" placeholder="Rp 5.000">
+            </label>
+          </div>
+          <p class="hint">Harga jual dihitung mundur: HPP + uang dapat + semua beban marketplace. Persentase biaya, kemasan, tarif pengiriman per berat, dan daftar toko diatur di menu Rules.</p>
+        </section>
+
+        <section class="card" aria-live="polite">
+          <h2>4. Hasil HPP</h2>
+          <p id="pesan" class="notice"></p>
+          <div id="hasil" hidden>
+            <div class="stats" id="ringkasan"></div>
+            <div id="hasilBarang"></div>
+            <div class="actions">
+              <button type="button" id="btnSubmit" class="btn btn-primary">Simpan ke Data Barang</button>
+              <button type="button" id="btnCsv" class="btn btn-ghost">Unduh Excel (CSV)</button>
+              <button type="button" id="btnCetak" class="btn btn-ghost">Cetak / simpan PDF</button>
+              <button type="button" id="btnReset" class="btn btn-danger">Hapus semua</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= DATA BARANG ================= -->
+      <div id="view-data" class="view" hidden>
+        <section class="card">
+          <h2>Data Barang</h2>
+          <div id="dataList"></div>
+        </section>
+      </div>
+
+      <!-- ================= RULES ================= -->
+      <div id="view-rules" class="view" hidden>
+        <section class="card hcard">
+          <div class="mp-tabs">
+            <button type="button" class="btn mp" data-mp="tiktok" aria-pressed="true">TikTok</button>
+            <button type="button" class="btn mp" data-mp="shopee" aria-pressed="false">Shopee</button>
+            <button type="button" class="btn mp" data-mp="langsung" aria-pressed="false">Jual Langsung</button>
+          </div>
+          <div id="rulesBody"></div>
+          <p class="hint">Tersimpan otomatis. Cek tarif terbaru di Seller Centre masing-masing, karena berbeda per kategori dan program.</p>
+        </section>
+      </div>
+
+      <!-- ================= PEMBUATAN PO ================= -->
+      <div id="view-po" class="view" hidden>
+        <section class="card">
+          <h2 id="poJudulForm">Buat PO baru</h2>
+          <div class="grid">
+            <label class="wide">Ambil barang dari grup (Data Barang)
+              <select id="poGrup"></select>
+            </label>
+            <label>Nomor PO <input id="poNomor"></label>
+            <label>Tanggal <input id="poTanggal" type="date"></label>
+            <label class="wide">Nama supplier <input id="poSupplier" placeholder="mis. Guangzhou Pet Supplies Co."></label>
+            <label class="wide">Alamat / kontak supplier <textarea id="poKontak" rows="2"></textarea></label>
+            <label>Mata uang harga
+              <select id="poMata">
+                <option value="IDR">Rupiah (Rp)</option>
+                <option value="CNY">Yuan China (¥)</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Barang yang dipesan</h2>
+          <div id="poItems"></div>
+          <button type="button" id="btnPoBaris" class="btn btn-ghost btn-block">+ Tambah baris</button>
+          <div class="stat po-total"><span>Total PO</span><b id="poTotal">Rp 0</b></div>
+          <label>Catatan <textarea id="poCatatan" rows="2" placeholder="mis. syarat pembayaran, jadwal kirim"></textarea></label>
+          <p id="poPesan" class="notice error" role="alert"></p>
+          <div class="actions">
+            <button type="button" id="btnPoSimpan" class="btn btn-primary">Simpan PO</button>
+            <button type="button" id="btnPoBatal" class="btn btn-ghost" hidden>Batal edit</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Daftar PO</h2>
+          <div id="poDaftar"></div>
+        </section>
+      </div>
+
+      <!-- ================= ADMIN ================= -->
+      <div id="view-admin" class="view" hidden>
+        <section class="card">
+          <h2>Profil usaha</h2>
+          <p class="hint">Dipakai untuk kop PO dan Packing List. Tersimpan otomatis.</p>
+          <div class="grid">
+            <label class="wide">Nama usaha <input data-ad="nama" autocomplete="organization"></label>
+            <label class="wide">Alamat <textarea data-ad="alamat" rows="2"></textarea></label>
+            <label>Telepon <input data-ad="telp" inputmode="tel"></label>
+            <label>Email <input data-ad="email" inputmode="email"></label>
+            <label>Awalan nomor PO <input data-ad="poPrefix" maxlength="10"></label>
+            <label>Nama penandatangan <input data-ad="ttd"></label>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Backup &amp; data</h2>
+          <p id="adInfo" class="notice"></p>
+          <p class="hint">Data hanya tersimpan di browser perangkat ini. Unduh backup secara berkala, lalu pulihkan di HP atau laptop lain.</p>
+          <div class="actions">
+            <button type="button" id="btnBackup" class="btn btn-primary">Unduh backup (JSON)</button>
+            <button type="button" id="btnRestore" class="btn btn-ghost">Pulihkan dari file</button>
+            <button type="button" id="btnHapusSemua" class="btn btn-danger">Hapus semua data</button>
+          </div>
+          <input type="file" id="fileRestore" accept="application/json,.json" hidden>
+        </section>
+      </div>
+
+      <!-- ================= PACKING ================= -->
+      <div id="view-packing" class="view" hidden>
+        <section class="card">
+          <h2>Packing List</h2>
+          <label>Grup barang (Data Barang)
+            <select id="pkGrup"></select>
+          </label>
+          <div id="pkHasil"></div>
+          <div class="actions" id="pkAksi" hidden>
+            <button type="button" id="btnPkCetak" class="btn btn-primary">Cetak / simpan PDF</button>
+            <button type="button" id="btnPkCsv" class="btn btn-ghost">Unduh Excel (CSV)</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= DATABASE PRODUK ================= -->
+      <div id="view-db" class="view" hidden>
+        <section class="card">
+          <h2 id="dbJudul">Tambah produk</h2>
+          <div class="grid">
+            <label>SKU <input id="dbSku" placeholder="otomatis bila kosong"></label>
+            <label class="wide">Nama produk <input id="dbNama" placeholder="mis. Snack anjing"></label>
+            <label class="wide">Kategori
+              <span class="row"><select id="dbKategori"></select><button type="button" id="btnDbKat" class="btn btn-ghost btn-small" title="Tambah kategori" aria-label="Tambah kategori">+</button></span>
+            </label>
+            <label>Supplier <input id="dbSupplier"></label>
+            <label>Mata uang harga
+              <select id="dbMata">
+                <option value="IDR">Rupiah (Rp)</option>
+                <option value="CNY">Yuan China (¥)</option>
+              </select>
+            </label>
+            <label>Harga <input id="dbHarga" class="uang" inputmode="decimal"></label>
+            <label>Isi per dus (pcs) <input id="dbIsi" inputmode="numeric"></label>
+            <label>Berat per pcs (kg) <input id="dbBerat" inputmode="decimal"></label>
+            <div class="dim-box">
+              <span class="dim-title">Dimensi dus (P × L × T, cm)</span>
+              <div class="dim-grid">
+                <label>Panjang (P) <input id="dbP" inputmode="decimal" placeholder="cm"></label>
+                <label>Lebar (L) <input id="dbL" inputmode="decimal" placeholder="cm"></label>
+                <label>Tinggi (T) <input id="dbT" inputmode="decimal" placeholder="cm"></label>
+              </div>
+            </div>
+          </div>
+          <p id="dbPesan" class="notice error" role="alert"></p>
+          <div class="actions">
+            <button type="button" id="btnDbSimpan" class="btn btn-primary">Simpan produk</button>
+            <button type="button" id="btnDbBatal" class="btn btn-ghost" hidden>Batal edit</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Daftar produk <span id="dbJumlah" class="tag"></span></h2>
+            <input id="dbCari" type="search" placeholder="Cari nama / SKU / supplier" aria-label="Cari produk">
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th class="kiri">SKU</th><th class="kiri">Nama</th><th class="kiri">Kategori</th><th class="kiri">Supplier</th><th class="kanan">Harga</th><th class="kanan">Isi/dus</th><th class="kanan">Dimensi (cm)</th><th class="kanan">Berat</th><th class="kanan">Aksi</th></tr></thead>
+            <tbody id="dbBody"></tbody>
+          </table></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ================= SIDEBAR KANAN ================= -->
+    <aside id="sidebar" class="sidebar" aria-label="Menu utama">
+      <div class="sb-head">
+        <strong>Menu</strong>
+        <button type="button" id="btnTutupMenu" class="btn btn-ghost btn-small" aria-label="Tutup menu">✕</button>
+      </div>
+      <nav>
+        <button type="button" id="btnMgmt" class="sb-parent" aria-expanded="true" aria-controls="subMgmt">Management <span class="chev" aria-hidden="true">▾</span></button>
+        <div id="subMgmt" class="sb-sub">
+          <a href="#hitung" data-view="hitung">Kalkulator</a>
+          <a href="#rules" data-view="rules">Rules</a>
+          <a href="#data" data-view="data">Data Barang</a>
+          <a href="#po" data-view="po">Pembuatan PO</a>
         </div>
-        <div id="rulesBody"></div>
-        <p class="hint">Tersimpan otomatis. Cek tarif terbaru di Seller Centre masing-masing, karena berbeda per kategori dan program.</p>
-      </section>
-    </div>
-  </main>
+        <a href="#admin" data-view="admin">Admin</a>
+        <a href="#packing" data-view="packing">Packing</a>
+        <a href="#db" data-view="db">Database Produk</a>
+      </nav>
+    </aside>
+  </div>
 
   <footer class="wrap">Data tersimpan hanya di perangkat ini · Poki Collections</footer>
+
+  <div id="sbBackdrop" class="sb-backdrop" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="printArea" aria-hidden="true"></div>
 
   <template id="tplBarang">
     <fieldset class="item">
       <div class="item-head">
         <strong class="item-no"></strong>
-        <button type="button" class="btn btn-danger btn-small hapus">Hapus</button>
+        <span class="item-aksi">
+          <button type="button" class="btn btn-ghost btn-small simpanDb" title="Simpan barang ini ke Database Produk">Simpan ke Database</button>
+          <button type="button" class="btn btn-danger btn-small hapus">Hapus</button>
+        </span>
       </div>
       <div class="grid">
         <label class="wide">Nama barang <input data-k="nama" placeholder="mis. Snack anjing"></label>

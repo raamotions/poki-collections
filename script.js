@@ -76,7 +76,7 @@ if (typeof module !== 'undefined') module.exports = { angka, bulatkan, ongkirBer
 /* ---------- Tampilan ---------- */
 
 if (typeof document !== 'undefined') {
-  const KUNCI = 'poki-hpp-v1', K_RULES = 'poki-rules-v2', K_KAT = 'poki-kategori', K_DATA = 'poki-data';
+  const KUNCI = 'poki-hpp-v1', K_RULES = 'poki-rules-v2', K_KAT = 'poki-kategori', K_DATA = 'poki-data', K_PO = 'poki-po', K_DB = 'poki-db', K_ADMIN = 'poki-admin';
   const $ = id => document.getElementById(id);
   const OPSI = ['namaGrup', 'forwarder', 'metode', 'mataUang', 'kurs', 'uangDapat'];
   const MP = [['tiktok', 'TikTok'], ['shopee', 'Shopee'], ['langsung', 'Jual langsung']];
@@ -103,7 +103,7 @@ if (typeof document !== 'undefined') {
   const terbuka = new Set();
 
   const baca = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
-  const tulis = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* mode privat */ } };
+  const tulis = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; /* mode privat / penuh */ } };
 
   function muatRules() {
     const s = baca(K_RULES, {});
@@ -122,6 +122,9 @@ if (typeof document !== 'undefined') {
   const rules = muatRules();
   let kategori = baca(K_KAT, ['Makanan Anjing', 'Aksesoris Anjing']);
   let grup = baca(K_DATA, []);
+  const arr = k => { const v = baca(k, []); return Array.isArray(v) ? v : []; };
+  let po = arr(K_PO), db = arr(K_DB);
+  const admin = { nama: 'Poki Collections', alamat: '', telp: '', email: '', poPrefix: 'PO', ttd: '', ...(baca(K_ADMIN, {}) || {}) };
 
   const rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
   const rp2 = n => 'Rp ' + n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
@@ -134,7 +137,7 @@ if (typeof document !== 'undefined') {
     if (!s) { el.value = ''; return; }
     const [i, ...d] = s.split(',');
     const bulat = (i.replace(/^0+(?=\d)/, '') || '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    const sym = el.dataset.k === 'harga' && $('mataUang').value === 'CNY' ? '¥ ' : 'Rp ';
+    const sym = (el.dataset.sim || (el.dataset.k === 'harga' && $('mataUang').value === 'CNY' ? '¥' : 'Rp')) + ' ';
     el.value = sym + bulat + (d.length ? ',' + d.join('').slice(0, 2) : '');
   }
   const formatSemua = () => document.querySelectorAll('input.uang').forEach(formatUang);
@@ -173,14 +176,8 @@ if (typeof document !== 'undefined') {
       if (!$('daftar').children.length) tambah();
       nomori(); perbarui();
     });
-    el.querySelector('.tambahKat').addEventListener('click', () => {
-      const baru = (prompt('Nama kategori baru:') || '').trim();
-      if (!baru) return;
-      if (!kategori.includes(baru)) { kategori.push(baru); tulis(K_KAT, kategori); }
-      document.querySelectorAll('[data-k="kategori"]').forEach(s => isiKategori(s, s.value));
-      el.querySelector('[data-k="kategori"]').value = baru;
-      perbarui();
-    });
+    el.querySelector('.tambahKat').addEventListener('click', () => kategoriBaru(el.querySelector('[data-k="kategori"]')));
+    el.querySelector('.simpanDb').addEventListener('click', () => dbDariItem(el));
     $('daftar').appendChild(el);
     nomori();
   }
@@ -332,7 +329,7 @@ if (typeof document !== 'undefined') {
 
   function renderData() {
     if (!grup.length) {
-      $('dataList').innerHTML = '<p class="notice">Belum ada data. Hitung di Kalkulator lalu tekan "Simpan ke Data Produk".</p>';
+      $('dataList').innerHTML = '<p class="notice">Belum ada data. Hitung di Kalkulator lalu tekan "Simpan ke Data Barang".</p>';
       return;
     }
     $('dataList').innerHTML = grup.map((g, gi) => {
@@ -344,7 +341,11 @@ if (typeof document !== 'undefined') {
           <thead><tr><th>Nama</th><th>Kategori</th><th>Qty</th><th>HPP/pcs</th>${urut.map(k => `<th>${NAMA[k] || k}</th>`).join('')}</tr></thead>
           <tbody>${g.rows.map(r => `<tr><td>${esc(r.nama)}</td><td>${esc(r.kategori)}</td><td>${num(r.qty)}</td><td>${rp(r.hpp)}</td>${r.jual.map(j => `<td>${rp(j)}</td>`).join('')}</tr>`).join('')}</tbody>
         </table></div>
-        <button type="button" class="btn btn-danger btn-small" data-hapus="${g.id}">Hapus grup</button>
+        <div class="actions">
+          <button type="button" class="btn btn-primary btn-small" data-po="${g.id}">Buat PO</button>
+          <button type="button" class="btn btn-ghost btn-small" data-pack="${g.id}">Packing</button>
+          <button type="button" class="btn btn-danger btn-small" data-hapus="${g.id}">Hapus grup</button>
+        </div>
       </details>`;
     }).join('');
   }
@@ -356,12 +357,17 @@ if (typeof document !== 'undefined') {
       id: Date.now(), tanggal, urut: MP.map(m => m[0]),
       nama: $('namaGrup').value.trim() || 'Grup ' + tanggal,
       dapat: opsiTerakhir.dapat, grand: terakhir.grand,
-      rows: terakhir.rows.map(r => ({ nama: r.nama, kategori: r.kategori, qty: r.qty, hpp: r.hpp, jual: r.jual.map(j => j.harga) }))
+      mata: opsiTerakhir.mataUang, kurs: opsiTerakhir.kurs, forwarder: opsiTerakhir.forwarder,
+      rows: terakhir.rows.map(r => ({
+        nama: r.nama, kategori: r.kategori, qty: r.qty, hpp: r.hpp, jual: r.jual.map(j => j.harga),
+        // dipakai Pembuatan PO dan Packing
+        harga: r.harga, isi: r.isi, dus: r.dus, p: r.p, l: r.l, t: r.t, berat: r.berat
+      }))
     });
     tulis(K_DATA, grup);
     renderData();
     muat([]);
-    buka('data');
+    pergi('data');
   }
 
   /* ---------- Rules (acuan hitung per marketplace) ---------- */
@@ -423,13 +429,6 @@ if (typeof document !== 'undefined') {
     isiTokoSel();
   }
 
-  function buka(v) {
-    document.querySelectorAll('.view').forEach(x => x.hidden = x.id !== 'view-' + v);
-    document.querySelectorAll('.tab').forEach(t => t.toggleAttribute('aria-current', t.dataset.view === v));
-    document.querySelectorAll('.tab[aria-current]').forEach(t => t.setAttribute('aria-current', 'page'));
-    window.scrollTo(0, 0);
-  }
-
   function unduhCsv() {
     if (!terakhir) return;
     const d = n => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -487,9 +486,14 @@ if (typeof document !== 'undefined') {
     const t = e.target;
     if (t.classList.contains('uang')) formatUang(t);
     if (t.classList.contains('rupiah')) formatRp(t);
-    if (t.closest('#view-rules')) aturInput(t);
-    else if (t.id === 'mataUang') document.querySelectorAll('[data-k="harga"]').forEach(formatUang);
-    perbarui();
+    if (t.closest('#view-rules')) { aturInput(t); perbarui(); }
+    else if (t.closest('#view-hitung')) {
+      if (t.id === 'mataUang') document.querySelectorAll('[data-k="harga"]').forEach(formatUang);
+      perbarui();
+    } else if (t.closest('#view-po')) poInput(t);
+    else if (t.closest('#view-db')) dbInput(t);
+    else if (t.closest('#view-packing')) { if (t.id === 'pkGrup') pkRender(); }
+    else if (t.closest('#view-admin')) adInput(t);
   });
 
   document.querySelectorAll('.mp').forEach(b => b.addEventListener('click', () => { mpRules = b.dataset.mp; renderRules(); }));
@@ -509,13 +513,16 @@ if (typeof document !== 'undefined') {
     }
   });
 
-  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => buka(t.dataset.view)));
   $('dataList').addEventListener('click', e => {
-    const id = e.target.dataset.hapus;
-    if (!id || !confirm('Hapus grup ini?')) return;
-    grup = grup.filter(g => String(g.id) !== id);
-    tulis(K_DATA, grup);
-    renderData();
+    const d = e.target.closest('button')?.dataset;
+    if (!d) return;
+    if (d.po) { poReset(); poSegarkan(); $('poGrup').value = d.po; poIsiDariGrup(d.po); pergi('po'); }
+    else if (d.pack) { pkSegarkan(); $('pkGrup').value = d.pack; pkRender(); pergi('packing'); }
+    else if (d.hapus && confirm('Hapus grup ini?')) {
+      grup = grup.filter(g => String(g.id) !== d.hapus);
+      tulis(K_DATA, grup);
+      renderData();
+    }
   });
   $('btnTambah').addEventListener('click', () => { tambah(); perbarui(); });
   $('btnContoh').addEventListener('click', () => {
@@ -525,13 +532,587 @@ if (typeof document !== 'undefined') {
   $('btnReset').addEventListener('click', () => { if (confirm('Hapus semua data di kalkulator?')) muat([]); });
   $('btnSubmit').addEventListener('click', submit);
   $('btnCsv').addEventListener('click', unduhCsv);
-  $('btnCetak').addEventListener('click', () => window.print());
+  $('btnCetak').addEventListener('click', () => { document.body.classList.remove('printing'); window.print(); });
+
+  /* ================= Menu samping (kanan) & navigasi ================= */
+
+  const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN];
+  const VIEWS = {
+    hitung: ['Management', 'Kalkulator'], rules: ['Management', 'Rules'],
+    data: ['Management', 'Data Barang'], po: ['Management', 'Pembuatan PO'],
+    admin: ['Admin'], packing: ['Packing'], db: ['Database Produk']
+  };
+  const sb = $('sidebar');
+
+  function menuTampil(tampil) {
+    sb.classList.toggle('open', tampil);
+    $('sbBackdrop').hidden = !tampil;
+    $('btnMenu').setAttribute('aria-expanded', String(tampil));
+    if (tampil) $('btnTutupMenu').focus();
+  }
+
+  function buka(v) {
+    if (!VIEWS[v]) v = 'hitung';
+    document.querySelectorAll('.view').forEach(x => x.hidden = x.id !== 'view-' + v);
+    document.querySelectorAll('.sidebar a[data-view]').forEach(a => {
+      if (a.dataset.view === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    $('crumb').textContent = VIEWS[v].join(' › ');
+    if (VIEWS[v][0] === 'Management') { $('subMgmt').hidden = false; $('btnMgmt').setAttribute('aria-expanded', 'true'); }
+    ({ hitung: perbarui, data: renderData, po: poSegarkan, packing: pkSegarkan, db: dbSegarkan, admin: adSegarkan })[v]?.();
+    menuTampil(false);
+    window.scrollTo(0, 0);
+  }
+
+  // pindah halaman lewat alamat (#), supaya tombol Back dan refresh tetap di halaman yang sama
+  function pergi(v) { if (location.hash === '#' + v) buka(v); else location.hash = v; }
+
+  $('btnMenu').addEventListener('click', () => menuTampil(true));
+  $('btnTutupMenu').addEventListener('click', () => menuTampil(false));
+  $('sbBackdrop').addEventListener('click', () => menuTampil(false));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && sb.classList.contains('open')) { menuTampil(false); $('btnMenu').focus(); }
+  });
+  $('btnMgmt').addEventListener('click', () => {
+    const jadiBuka = $('subMgmt').hidden;
+    $('subMgmt').hidden = !jadiBuka;
+    $('btnMgmt').setAttribute('aria-expanded', String(jadiBuka));
+  });
+  window.addEventListener('hashchange', () => buka(location.hash.slice(1)));
+
+  /* ================= Pembantu umum ================= */
+
+  const simMata = m => m === 'CNY' ? '¥' : 'Rp';
+  const uangMata = (n, m) => simMata(m) + ' ' + n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+  const angkaIn = n => n > 0 ? String(n).replace('.', ',') : '';
+  const dec = n => String(Math.round(n * 100) / 100).replace('.', ',');
+  const idBaru = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const tglIndo = iso => {
+    const [y, m, d] = String(iso).split('-').map(Number);
+    return y ? new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  };
+  const baris_ = teks => esc(teks).replace(/\n/g, '<br>');
+  const csvSel = s => { s = String(s ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const namaFile = s => String(s).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+
+  let tToast;
+  function toast(teks) {
+    const t = $('toast');
+    t.textContent = teks; t.hidden = false;
+    clearTimeout(tToast);
+    tToast = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+
+  function kirimCsv(nama, baris) {
+    const url = URL.createObjectURL(new Blob(['﻿' + baris.map(b => b.join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: nama });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // Cetak dokumen (PO, Packing List): hanya isi #printArea yang keluar di kertas
+  function cetakArea(html) {
+    const a = $('printArea');
+    a.innerHTML = html;
+    document.body.classList.add('printing');
+    const bersih = () => { document.body.classList.remove('printing'); a.innerHTML = ''; window.removeEventListener('afterprint', bersih); };
+    window.addEventListener('afterprint', bersih);
+    window.print();
+  }
+
+  function docKop() {
+    const isi = [admin.alamat && baris_(admin.alamat), [admin.telp, admin.email].filter(Boolean).map(esc).join(' · ')].filter(Boolean).join('<br>');
+    return `<div class="doc-kop"><b>${esc(admin.nama || 'Poki Collections')}</b>${isi ? '<br>' + isi : ''}</div>`;
+  }
+
+  function kategoriBaru(sel) {
+    const baru = (prompt('Nama kategori baru:') || '').trim();
+    if (!baru) return;
+    const ada = kategori.find(k => k.toLowerCase() === baru.toLowerCase());
+    if (!ada) { kategori.push(baru); tulis(K_KAT, kategori); }
+    document.querySelectorAll('select[data-k="kategori"], #dbKategori').forEach(s => isiKategori(s, s.value));
+    sel.value = ada || baru;
+    if (sel.closest('#view-hitung')) perbarui();
+  }
+
+  /* ================= Database Produk ================= */
+
+  let dbEdit = null;
+  const formKosong = b => ['nama', 'harga', 'qty', 'isi', 'berat', 'p', 'l', 't', 'pasar'].every(k => !String(b[k] ?? '').trim());
+
+  function dbSkuBaru() {
+    const maks = db.reduce((m, x) => { const n = /^PK-(\d+)$/i.exec(x.sku || ''); return n ? Math.max(m, +n[1]) : m; }, 0);
+    return 'PK-' + String(maks + 1).padStart(4, '0');
+  }
+
+  function dbIsiForm(x = {}) {
+    dbEdit = x.id || null;
+    $('dbSku').value = x.sku || '';
+    $('dbNama').value = x.nama || '';
+    isiKategori($('dbKategori'), x.kategori);
+    $('dbSupplier').value = x.supplier || '';
+    $('dbMata').value = x.mata === 'CNY' ? 'CNY' : 'IDR';
+    $('dbHarga').dataset.sim = simMata($('dbMata').value);
+    $('dbHarga').value = angkaIn(x.harga);
+    formatUang($('dbHarga'));
+    [['dbIsi', 'isi'], ['dbBerat', 'berat'], ['dbP', 'p'], ['dbL', 'l'], ['dbT', 't']].forEach(([id, k]) => $(id).value = angkaIn(x[k]));
+    $('dbJudul').textContent = dbEdit ? 'Edit produk' : 'Tambah produk';
+    $('btnDbSimpan').textContent = dbEdit ? 'Simpan perubahan' : 'Simpan produk';
+    $('btnDbBatal').hidden = !dbEdit;
+    $('dbPesan').textContent = '';
+  }
+
+  function dbSimpan() {
+    const rec = {
+      nama: $('dbNama').value.trim(), kategori: $('dbKategori').value, supplier: $('dbSupplier').value.trim(), mata: $('dbMata').value,
+      harga: angka($('dbHarga').value), isi: angka($('dbIsi').value), berat: angka($('dbBerat').value),
+      p: angka($('dbP').value), l: angka($('dbL').value), t: angka($('dbT').value)
+    };
+    const sku = $('dbSku').value.trim() || (dbEdit && db.find(x => x.id === dbEdit)?.sku) || dbSkuBaru();
+    const salah = !rec.nama ? 'Isi nama produk.'
+      : ['harga', 'isi', 'berat', 'p', 'l', 't'].some(k => !(rec[k] >= 0)) ? 'Harga, isi, berat dan dimensi harus berupa angka 0 atau lebih.'
+      : !Number.isInteger(rec.isi) ? 'Isi per dus harus bilangan bulat.'
+      : db.some(x => x.id !== dbEdit && String(x.sku).toLowerCase() === sku.toLowerCase()) ? `SKU "${sku}" sudah dipakai produk lain.` : '';
+    $('dbPesan').textContent = salah;
+    if (salah) return;
+    if (dbEdit) db = db.map(x => x.id === dbEdit ? { ...x, ...rec, sku } : x);
+    else db.unshift({ id: idBaru(), sku, ...rec });
+    if (!tulis(K_DB, db)) { $('dbPesan').textContent = 'Gagal menyimpan: penyimpanan browser penuh atau diblokir.'; return; }
+    dbIsiForm(); isiDbSel(); dbRender();
+    toast('Produk tersimpan.');
+  }
+
+  // dari satu baris di Kalkulator
+  function dbDariItem(el) {
+    const b = Object.fromEntries([...el.querySelectorAll('[data-k]')].map(i => [i.dataset.k, i.value]));
+    const nama = b.nama.trim();
+    if (!nama) return toast('Isi nama barang dulu.');
+    const rec = { nama, kategori: b.kategori, mata: $('mataUang').value,
+      harga: angka(b.harga) || 0, isi: angka(b.isi) || 0, berat: angka(b.berat) || 0, p: angka(b.p) || 0, l: angka(b.l) || 0, t: angka(b.t) || 0 };
+    const ada = db.find(x => String(x.nama).toLowerCase() === nama.toLowerCase());
+    if (ada) {
+      if (!confirm(`"${ada.nama}" sudah ada di Database Produk. Perbarui datanya?`)) return;
+      Object.assign(ada, rec);
+    } else db.unshift({ id: idBaru(), sku: dbSkuBaru(), supplier: '', ...rec });
+    tulis(K_DB, db); isiDbSel();
+    toast('Tersimpan ke Database Produk.');
+  }
+
+  function dbKeKalkulator(id) {
+    const x = db.find(d => String(d.id) === String(id));
+    if (!x) return;
+    if (x.mata && x.mata !== $('mataUang').value && x.harga > 0) {
+      if (bacaForm().some(b => b.harga.trim())) {
+        return alert(`Harga produk ini dalam ${x.mata === 'CNY' ? 'Yuan' : 'Rupiah'}, sedangkan kalkulator memakai ${x.mata === 'CNY' ? 'Rupiah' : 'Yuan'} dan sudah berisi harga. Samakan mata uangnya atau kosongkan dulu kalkulator.`);
+      }
+      $('mataUang').value = x.mata;
+      $('wrapKurs').hidden = x.mata !== 'CNY';
+      document.querySelectorAll('[data-k="harga"]').forEach(formatUang);
+    }
+    if (bacaForm().every(formKosong)) $('daftar').innerHTML = '';
+    tambah({ nama: x.nama, kategori: x.kategori, harga: angkaIn(x.harga), isi: angkaIn(x.isi), berat: angkaIn(x.berat), p: angkaIn(x.p), l: angkaIn(x.l), t: angkaIn(x.t) });
+    nomori(); perbarui(); pergi('hitung');
+    toast('Ditambahkan ke Kalkulator. Isi jumlah pesan.');
+  }
+
+  function isiDbSel() {
+    const sel = $('dbPilih'), lama = sel.value;
+    sel.innerHTML = `<option value="">${db.length ? 'Pilih dari Database Produk…' : 'Database Produk masih kosong'}</option>` +
+      db.map(x => `<option value="${esc(x.id)}">${esc(x.sku)} · ${esc(x.nama)}</option>`).join('');
+    sel.value = db.some(x => String(x.id) === lama) ? lama : '';
+    $('btnDariDb').disabled = !db.length;
+  }
+
+  function dbRender() {
+    const q = $('dbCari').value.trim().toLowerCase();
+    const daftar = db.filter(x => !q || `${x.sku} ${x.nama} ${x.kategori} ${x.supplier}`.toLowerCase().includes(q));
+    $('dbJumlah').textContent = db.length ? (q ? `${daftar.length} / ${db.length}` : String(db.length)) : '';
+    $('dbBody').innerHTML = daftar.length ? daftar.map(x => `<tr>
+      <td class="kiri">${esc(x.sku)}</td><td class="kiri">${esc(x.nama)}</td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${esc(x.supplier || '–')}</td>
+      <td class="kanan">${x.harga > 0 ? uangMata(x.harga, x.mata) : '–'}</td>
+      <td class="kanan">${x.isi > 0 ? num(x.isi) : '–'}</td>
+      <td class="kanan">${x.p > 0 && x.l > 0 && x.t > 0 ? `${num(x.p, 2)} × ${num(x.l, 2)} × ${num(x.t, 2)}` : '–'}</td>
+      <td class="kanan">${x.berat > 0 ? num(x.berat, 3) + ' kg' : '–'}</td>
+      <td class="kanan"><button type="button" class="btn btn-primary btn-small" data-aksi="db-calc" data-id="${esc(x.id)}">Ke Kalkulator</button>
+        <button type="button" class="btn btn-ghost btn-small" data-aksi="db-edit" data-id="${esc(x.id)}">Edit</button>
+        <button type="button" class="btn btn-danger btn-small" data-aksi="db-hapus" data-id="${esc(x.id)}">Hapus</button></td></tr>`).join('')
+      : `<tr><td colspan="9" class="kiri notice">${db.length ? 'Tidak ada yang cocok.' : 'Belum ada produk. Isi formulir di atas atau pakai "Simpan ke Database" di Kalkulator.'}</td></tr>`;
+  }
+
+  function dbSegarkan() { isiDbSel(); dbRender(); }
+
+  function dbInput(t) {
+    if (t.id !== 'dbCari') $('dbPesan').textContent = '';
+    if (t.id === 'dbMata') { $('dbHarga').dataset.sim = simMata(t.value); formatUang($('dbHarga')); }
+    else if (t.id === 'dbCari') dbRender();
+  }
+
+  $('btnDbKat').addEventListener('click', () => kategoriBaru($('dbKategori')));
+  $('btnDbSimpan').addEventListener('click', dbSimpan);
+  $('btnDbBatal').addEventListener('click', () => dbIsiForm());
+  $('btnDariDb').addEventListener('click', () => { if ($('dbPilih').value) dbKeKalkulator($('dbPilih').value); else toast('Pilih produk dulu.'); });
+  $('dbBody').addEventListener('click', e => {
+    const b = e.target.closest('button[data-aksi]');
+    if (!b) return;
+    const x = db.find(d => String(d.id) === b.dataset.id);
+    if (!x) return;
+    if (b.dataset.aksi === 'db-calc') dbKeKalkulator(x.id);
+    else if (b.dataset.aksi === 'db-edit') { dbIsiForm(x); window.scrollTo(0, 0); }
+    else if (b.dataset.aksi === 'db-hapus' && confirm(`Hapus "${x.nama}" dari Database Produk?`)) {
+      db = db.filter(d => d !== x);
+      tulis(K_DB, db);
+      if (dbEdit === x.id) dbIsiForm();
+      dbSegarkan();
+    }
+  });
+
+  /* ================= Pembuatan PO ================= */
+
+  let poEdit = null;
+
+  function poNomorBaru() {
+    const pre = String(admin.poPrefix || 'PO').trim() || 'PO';
+    const d = new Date();
+    const awal = `${pre}/${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}/`;
+    const maks = po.reduce((m, x) => String(x.nomor).startsWith(awal) ? Math.max(m, parseInt(String(x.nomor).slice(awal.length), 10) || 0) : m, 0);
+    return awal + String(maks + 1).padStart(3, '0');
+  }
+
+  function poSimbol() {
+    document.querySelectorAll('#poItems [data-p="harga"]').forEach(i => { i.dataset.sim = simMata($('poMata').value); formatUang(i); });
+  }
+
+  function poBaris(d = {}) {
+    const el = document.createElement('fieldset');
+    el.className = 'item po-line';
+    el.dataset.kat = d.kategori || '';
+    el.dataset.isi = d.isi || '';
+    el.innerHTML = `<div class="grid">
+      <label class="wide">Nama barang <input data-p="nama" value="${esc(d.nama || '')}"></label>
+      <label>Qty (pcs) <input data-p="qty" inputmode="numeric" value="${esc(d.qty ?? '')}"></label>
+      <label>Harga satuan <input data-p="harga" class="uang" inputmode="decimal" value="${esc(angkaIn(d.harga))}"></label>
+      <div class="po-sum">Jumlah <b data-p="jumlah">–</b></div>
+      <button type="button" class="btn btn-danger btn-small" data-aksi="po-hapus-baris">Hapus baris</button>
+    </div>`;
+    $('poItems').appendChild(el);
+    poSimbol();
+  }
+
+  function poBaca() {
+    return [...$('poItems').children].map(el => {
+      const f = k => el.querySelector(`[data-p="${k}"]`).value;
+      return { nama: f('nama').trim(), kategori: el.dataset.kat, isi: Number(el.dataset.isi) || 0,
+        qty: angka(f('qty')), harga: angka(f('harga')), kosong: !f('nama').trim() && !f('qty').trim() && !f('harga').trim() };
+    });
+  }
+
+  function poHitung() {
+    const mata = $('poMata').value;
+    let total = 0;
+    [...$('poItems').children].forEach(el => {
+      const q = angka(el.querySelector('[data-p="qty"]').value) || 0, h = angka(el.querySelector('[data-p="harga"]').value) || 0;
+      total += q * h;
+      el.querySelector('[data-p="jumlah"]').textContent = uangMata(q * h, mata);
+    });
+    $('poTotal').textContent = uangMata(total, mata);
+  }
+
+  function poIsiDariGrup(id) {
+    const g = grup.find(x => String(x.id) === String(id));
+    if (!g) return;
+    $('poMata').value = g.mata === 'CNY' ? 'CNY' : 'IDR';
+    $('poItems').innerHTML = '';
+    g.rows.forEach(r => poBaris({ nama: r.nama, kategori: r.kategori, isi: r.isi, qty: r.qty, harga: r.harga }));
+    if (!g.rows.length) poBaris();
+    poSimbol(); poHitung();
+    if (g.rows.some(r => !(r.harga > 0))) toast('Grup lama: harga belum tersimpan, isi harga satuan secara manual.');
+  }
+
+  function poSegarkan() {
+    const sel = $('poGrup'), lama = sel.value;
+    sel.innerHTML = '<option value="">— isi manual, atau pilih grup —</option>' +
+      grup.map(g => `<option value="${esc(g.id)}">${esc(g.nama)} · ${esc(g.tanggal)}</option>`).join('');
+    sel.value = grup.some(g => String(g.id) === lama) ? lama : '';
+    poRenderDaftar();
+  }
+
+  function poReset() {
+    poEdit = null;
+    $('poGrup').value = '';
+    ['poSupplier', 'poKontak', 'poCatatan'].forEach(id => $(id).value = '');
+    $('poMata').value = 'IDR';
+    $('poNomor').value = poNomorBaru();
+    $('poTanggal').value = hariIni();
+    $('poItems').innerHTML = '';
+    poBaris(); poHitung();
+    $('poPesan').textContent = '';
+    $('poJudulForm').textContent = 'Buat PO baru';
+    $('btnPoSimpan').textContent = 'Simpan PO';
+    $('btnPoBatal').hidden = true;
+  }
+
+  function poMuat(p) {
+    poReset();
+    poEdit = p.id;
+    $('poNomor').value = p.nomor; $('poTanggal').value = p.tanggal; $('poSupplier').value = p.supplier;
+    $('poKontak').value = p.kontak || ''; $('poCatatan').value = p.catatan || ''; $('poMata').value = p.mata === 'CNY' ? 'CNY' : 'IDR';
+    $('poItems').innerHTML = '';
+    p.items.forEach(i => poBaris(i));
+    poSimbol(); poHitung();
+    $('poJudulForm').textContent = 'Edit PO';
+    $('btnPoSimpan').textContent = 'Simpan perubahan';
+    $('btnPoBatal').hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  function poSimpan() {
+    const nomor = $('poNomor').value.trim(), supplier = $('poSupplier').value.trim();
+    const items = poBaca().filter(i => !i.kosong);
+    let salah = '';
+    if (!nomor) salah = 'Isi nomor PO.';
+    else if (po.some(x => x.id !== poEdit && String(x.nomor).toLowerCase() === nomor.toLowerCase())) salah = `Nomor PO "${nomor}" sudah dipakai.`;
+    else if (!$('poTanggal').value) salah = 'Isi tanggal PO.';
+    else if (!supplier) salah = 'Isi nama supplier.';
+    else if (!items.length) salah = 'Tambahkan minimal satu barang.';
+    else {
+      for (const [n, i] of items.entries()) {
+        if (!i.nama) { salah = `Baris ${n + 1}: isi nama barang.`; break; }
+        if (!(i.qty > 0) || !Number.isInteger(i.qty)) { salah = `Baris ${n + 1}: qty harus bilangan bulat lebih dari 0.`; break; }
+        if (!(i.harga > 0)) { salah = `Baris ${n + 1}: isi harga satuan.`; break; }
+      }
+    }
+    $('poPesan').textContent = salah;
+    if (salah) return;
+
+    const lama = po.find(x => x.id === poEdit);
+    const g = grup.find(x => String(x.id) === $('poGrup').value);
+    const rec = {
+      id: lama ? lama.id : idBaru(), nomor, tanggal: $('poTanggal').value, supplier, kontak: $('poKontak').value.trim(),
+      mata: $('poMata').value, catatan: $('poCatatan').value.trim(), grupNama: g ? g.nama : (lama?.grupNama || ''),
+      items: items.map(({ nama, kategori, isi, qty, harga }) => ({ nama, kategori, isi, qty, harga })),
+      dibuat: lama ? lama.dibuat : Date.now()
+    };
+    const baru = lama ? po.map(x => x.id === rec.id ? rec : x) : [rec, ...po];
+    if (!tulis(K_PO, baru)) { $('poPesan').textContent = 'Gagal menyimpan: penyimpanan browser penuh atau diblokir.'; return; }
+    po = baru;
+    poReset(); poSegarkan();
+    toast(`PO ${nomor} tersimpan.`);
+  }
+
+  const poTotalNilai = p => p.items.reduce((a, i) => a + i.qty * i.harga, 0);
+
+  function poRenderDaftar() {
+    $('poDaftar').innerHTML = po.length ? po.map(p => `<article class="result">
+      <div class="po-head"><b>${esc(p.nomor)}</b> <span class="tag">${esc(tglIndo(p.tanggal))}</span></div>
+      <p class="hint">${esc(p.supplier)} · ${p.items.length} barang${p.grupNama ? ' · dari ' + esc(p.grupNama) : ''}</p>
+      <div class="hpp-inline">Total <b>${uangMata(poTotalNilai(p), p.mata)}</b></div>
+      <div class="actions">
+        <button type="button" class="btn btn-primary btn-small" data-aksi="po-cetak" data-id="${esc(p.id)}">Cetak / PDF</button>
+        <button type="button" class="btn btn-ghost btn-small" data-aksi="po-csv" data-id="${esc(p.id)}">CSV</button>
+        <button type="button" class="btn btn-ghost btn-small" data-aksi="po-edit" data-id="${esc(p.id)}">Edit</button>
+        <button type="button" class="btn btn-danger btn-small" data-aksi="po-hapus" data-id="${esc(p.id)}">Hapus</button>
+      </div></article>`).join('') : '<p class="notice">Belum ada PO.</p>';
+  }
+
+  function poDokumen(p) {
+    const baris = p.items.map((i, n) => `<tr><td class="kanan">${n + 1}</td><td class="kiri">${esc(i.nama)}</td><td class="kiri">${esc(i.kategori || '')}</td>
+      <td class="kanan">${num(i.qty)}</td><td class="kanan">${uangMata(i.harga, p.mata)}</td><td class="kanan">${uangMata(i.qty * i.harga, p.mata)}</td></tr>`).join('');
+    return `<div class="doc">
+      <div class="doc-top"><div><h1>PURCHASE ORDER</h1><p>No. <b>${esc(p.nomor)}</b><br>Tanggal ${esc(tglIndo(p.tanggal))}</p></div>${docKop()}</div>
+      <p><b>Kepada:</b><br>${esc(p.supplier)}${p.kontak ? '<br>' + baris_(p.kontak) : ''}</p>
+      <table><thead><tr><th class="kanan">No</th><th class="kiri">Nama barang</th><th class="kiri">Kategori</th><th class="kanan">Qty (pcs)</th><th class="kanan">Harga</th><th class="kanan">Jumlah</th></tr></thead>
+      <tbody>${baris}</tbody>
+      <tfoot><tr><td colspan="5" class="kanan"><b>Total</b></td><td class="kanan"><b>${uangMata(poTotalNilai(p), p.mata)}</b></td></tr></tfoot></table>
+      ${p.catatan ? `<p><b>Catatan:</b><br>${baris_(p.catatan)}</p>` : ''}
+      <div class="ttd"><div>Dibuat oleh<span>${esc(admin.ttd || admin.nama)}</span></div><div>Disetujui supplier<span>&nbsp;</span></div></div>
+    </div>`;
+  }
+
+  function poCsv(p) {
+    const baris = [['Nomor PO', 'Tanggal', 'Supplier', 'Nama barang', 'Kategori', 'Qty (pcs)', 'Harga', 'Jumlah', 'Mata uang'].map(csvSel)];
+    p.items.forEach(i => baris.push([csvSel(p.nomor), p.tanggal, csvSel(p.supplier), csvSel(i.nama), csvSel(i.kategori || ''), i.qty, dec(i.harga), dec(i.qty * i.harga), p.mata]));
+    kirimCsv('poki-' + namaFile(p.nomor) + '.csv', baris);
+  }
+
+  function poInput(t) {
+    $('poPesan').textContent = '';
+    if (t.id === 'poGrup') {
+      if (!t.value) return;
+      if (poBaca().some(i => !i.kosong) && !confirm('Ganti barang yang sudah diisi dengan isi grup ini?')) { t.value = ''; return; }
+      poIsiDariGrup(t.value);
+      return;
+    }
+    if (t.id === 'poMata') poSimbol();
+    poHitung();
+  }
+
+  $('btnPoBaris').addEventListener('click', () => { poBaris(); poHitung(); });
+  $('btnPoSimpan').addEventListener('click', poSimpan);
+  $('btnPoBatal').addEventListener('click', () => { poReset(); poSegarkan(); });
+  $('poItems').addEventListener('click', e => {
+    const b = e.target.closest('[data-aksi="po-hapus-baris"]');
+    if (!b) return;
+    b.closest('.po-line').remove();
+    if (!$('poItems').children.length) poBaris();
+    poHitung();
+  });
+  $('poDaftar').addEventListener('click', e => {
+    const b = e.target.closest('button[data-aksi]');
+    const p = b && po.find(x => x.id === b.dataset.id);
+    if (!p) return;
+    if (b.dataset.aksi === 'po-cetak') cetakArea(poDokumen(p));
+    else if (b.dataset.aksi === 'po-csv') poCsv(p);
+    else if (b.dataset.aksi === 'po-edit') poMuat(p);
+    else if (b.dataset.aksi === 'po-hapus' && confirm(`Hapus PO ${p.nomor}?`)) {
+      po = po.filter(x => x !== p);
+      tulis(K_PO, po);
+      if (poEdit === p.id) poReset();
+      poSegarkan();
+    }
+  });
+
+  /* ================= Packing ================= */
+
+  function pkHitung(g) {
+    let no = 1;
+    const tot = { dus: 0, pcs: 0, cbm: 0, kg: 0 };
+    const baris = g.rows.map(r => {
+      if (!(r.isi > 0 && r.p > 0 && r.l > 0 && r.t > 0 && r.qty > 0)) return { r, lama: true };
+      const penuh = Math.floor(r.qty / r.isi), sisa = r.qty - penuh * r.isi;
+      const cbmDus = r.p * r.l * r.t / 1e6, kgPcs = r.berat > 0 ? r.berat : 0;
+      const segmen = [];
+      const seg = (dus, pcs) => { segmen.push({ dari: no, sampai: no + dus - 1, pcs, dus, total: dus * pcs, cbm: dus * cbmDus, kg: dus * pcs * kgPcs }); no += dus; };
+      if (penuh) seg(penuh, r.isi);
+      if (sisa) seg(1, sisa);
+      const jml = k => segmen.reduce((a, s) => a + s[k], 0);
+      const b = { r, segmen, dus: jml('dus'), pcs: jml('total'), cbm: jml('cbm'), kg: jml('kg') };
+      ['dus', 'pcs', 'cbm', 'kg'].forEach(k => tot[k] += b[k]);
+      return b;
+    });
+    return { g, baris, tot };
+  }
+
+  function pkTabel(h) {
+    const isi = h.baris.flatMap(b => b.lama
+      ? [`<tr><td colspan="6" class="kiri">${esc(b.r.nama)}: ukuran dan isi dus tidak tersimpan (grup versi lama). Hitung ulang di Kalkulator lalu simpan lagi.</td></tr>`]
+      : b.segmen.map(s => `<tr><td class="kiri">${s.dari === s.sampai ? s.dari : s.dari + '–' + s.sampai}</td><td class="kiri">${esc(b.r.nama)}</td><td class="kiri">${esc(b.r.kategori)}</td>
+        <td class="kanan">${num(s.pcs)}</td><td class="kanan">${num(s.dus)}</td><td class="kanan">${num(s.total)}</td></tr>`)).join('');
+    const ringkas = h.baris.filter(b => !b.lama).map(b => `<tr><td class="kiri">${esc(b.r.nama)}</td>
+      <td class="kanan">${num(b.r.p, 2)} × ${num(b.r.l, 2)} × ${num(b.r.t, 2)}</td><td class="kanan">${num(b.dus)}</td>
+      <td class="kanan">${num(b.cbm, 4)}</td><td class="kanan">${num(b.kg, 2)}</td></tr>`).join('');
+    return `<h3 class="rh">Isi dus</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th class="kiri">No. dus</th><th class="kiri">Barang</th><th class="kiri">Kategori</th><th class="kanan">Isi per dus (pcs)</th><th class="kanan">Jumlah dus</th><th class="kanan">Total pcs</th></tr></thead>
+        <tbody>${isi}</tbody>
+        <tfoot><tr><td colspan="4" class="kanan"><b>Total</b></td><td class="kanan"><b>${num(h.tot.dus)}</b></td><td class="kanan"><b>${num(h.tot.pcs)}</b></td></tr></tfoot>
+      </table></div>
+      <h3 class="rh">Volume &amp; berat</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th class="kiri">Barang</th><th class="kanan">Dimensi dus (cm)</th><th class="kanan">Jumlah dus</th><th class="kanan">Volume (m³)</th><th class="kanan">Berat produk (kg)</th></tr></thead>
+        <tbody>${ringkas || '<tr><td colspan="5" class="kiri">–</td></tr>'}</tbody>
+        <tfoot><tr><td colspan="2" class="kanan"><b>Total</b></td><td class="kanan"><b>${num(h.tot.dus)}</b></td><td class="kanan"><b>${num(h.tot.cbm, 4)}</b></td><td class="kanan"><b>${num(h.tot.kg, 2)}</b></td></tr></tfoot>
+      </table></div>`;
+  }
+
+  const pkAktif = () => { const g = grup.find(x => String(x.id) === $('pkGrup').value); return g ? pkHitung(g) : null; };
+
+  function pkRender() {
+    const h = pkAktif();
+    $('pkAksi').hidden = !h;
+    $('pkHasil').innerHTML = !h ? '<p class="notice">Belum ada data. Simpan hitungan dari Kalkulator ke Data Barang dulu.</p>' : `
+      <div class="stats">
+        <div class="stat">Total dus<b>${num(h.tot.dus)} dus</b></div>
+        <div class="stat">Total volume<b>${num(h.tot.cbm, 3)} m³</b></div>
+        <div class="stat">Berat produk<b>${num(h.tot.kg, 1)} kg</b></div>
+      </div>${pkTabel(h)}
+      <p class="hint">Dus terakhir tiap barang berisi sisa pcs bila jumlah pesan tidak habis dibagi isi dus. Berat belum termasuk berat dus dan kemasan.</p>`;
+  }
+
+  function pkSegarkan() {
+    const sel = $('pkGrup'), lama = sel.value;
+    sel.innerHTML = grup.length ? grup.map(g => `<option value="${esc(g.id)}">${esc(g.nama)} · ${esc(g.tanggal)}</option>`).join('') : '<option value="">Belum ada grup di Data Barang</option>';
+    if (grup.some(g => String(g.id) === lama)) sel.value = lama;
+    pkRender();
+  }
+
+  function pkCsv(h) {
+    const baris = [['Grup', 'No. dus', 'Barang', 'Kategori', 'Isi per dus (pcs)', 'Jumlah dus', 'Total pcs', 'Volume (m3)', 'Berat produk (kg)'].map(csvSel)];
+    h.baris.filter(b => !b.lama).forEach(b => b.segmen.forEach(s => baris.push([
+      csvSel(h.g.nama), csvSel(s.dari === s.sampai ? s.dari : s.dari + '-' + s.sampai), csvSel(b.r.nama), csvSel(b.r.kategori),
+      s.pcs, s.dus, s.total, String(+s.cbm.toFixed(6)).replace('.', ','), dec(s.kg)
+    ])));
+    kirimCsv('poki-packing-' + namaFile(h.g.nama) + '.csv', baris);
+  }
+
+  $('btnPkCetak').addEventListener('click', () => {
+    const h = pkAktif();
+    if (h) cetakArea(`<div class="doc"><div class="doc-top"><div><h1>PACKING LIST</h1><p>${esc(h.g.nama)}<br>Tanggal ${esc(h.g.tanggal)}</p></div>${docKop()}</div>${pkTabel(h)}
+      <div class="ttd"><div>Disiapkan oleh<span>${esc(admin.ttd || admin.nama)}</span></div><div>Diperiksa<span>&nbsp;</span></div></div></div>`);
+  });
+  $('btnPkCsv').addEventListener('click', () => { const h = pkAktif(); if (h) pkCsv(h); });
+
+  /* ================= Admin ================= */
+
+  function adSegarkan() {
+    document.querySelectorAll('[data-ad]').forEach(i => i.value = admin[i.dataset.ad] ?? '');
+    let byte = 0;
+    try { for (const k of SEMUA_KUNCI) byte += (localStorage.getItem(k) || '').length * 2; } catch (e) { /* abaikan */ }
+    $('adInfo').textContent = `Tersimpan di perangkat ini: ${grup.length} grup barang · ${po.length} PO · ${db.length} produk · sekitar ${num(byte / 1024, 1)} KB`;
+  }
+
+  function adInput(t) {
+    if (!t.dataset.ad) return;
+    admin[t.dataset.ad] = t.value;
+    tulis(K_ADMIN, admin);
+  }
+
+  const bentukCocok = (k, v) => {
+    const obj = x => x && typeof x === 'object' && !Array.isArray(x);
+    if (k === K_KAT) return Array.isArray(v) && v.every(x => typeof x === 'string');
+    if (k === K_DATA) return Array.isArray(v) && v.every(g => obj(g) && Array.isArray(g.rows));
+    if (k === K_PO) return Array.isArray(v) && v.every(p => obj(p) && Array.isArray(p.items));
+    if (k === K_DB) return Array.isArray(v) && v.every(obj);
+    return obj(v);
+  };
+
+  $('btnBackup').addEventListener('click', () => {
+    const data_ = {};
+    for (const k of SEMUA_KUNCI) { const v = baca(k, null); if (v !== null) data_[k] = v; }
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'poki-collections', versi: 1, dibuat: new Date().toISOString(), data: data_ })], { type: 'application/json' }));
+    Object.assign(document.createElement('a'), { href: url, download: `poki-backup-${hariIni()}.json` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  $('btnRestore').addEventListener('click', () => $('fileRestore').click());
+  $('fileRestore').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 8e6) return alert('File terlalu besar untuk backup Poki.');
+    let j;
+    try { j = JSON.parse(await f.text()); } catch (err) { return alert('File ini bukan backup Poki yang valid.'); }
+    if (j?.app !== 'poki-collections' || !j.data || typeof j.data !== 'object') return alert('File ini bukan backup Poki yang valid.');
+    const isi = Object.entries(j.data).filter(([k]) => SEMUA_KUNCI.includes(k));
+    if (!isi.length) return alert('Backup ini tidak berisi data.');
+    const rusak = isi.find(([k, v]) => !bentukCocok(k, v));
+    if (rusak) return alert(`Data "${rusak[0]}" di file ini rusak, pemulihan dibatalkan.`);
+    if (!confirm(`Pulihkan ${isi.length} bagian data dari file ini? Data yang ada di perangkat ini akan ditimpa.`)) return;
+    for (const [k, v] of isi) if (!tulis(k, v)) return alert('Gagal menyimpan: penyimpanan browser penuh atau diblokir.');
+    location.reload();
+  });
+  $('btnHapusSemua').addEventListener('click', () => {
+    if (!confirm('Hapus SEMUA data (grup barang, PO, database produk, rules, profil)? Tidak bisa dibatalkan. Sebaiknya unduh backup dulu.')) return;
+    try { SEMUA_KUNCI.forEach(k => localStorage.removeItem(k)); } catch (err) { /* abaikan */ }
+    location.reload();
+  });
 
   isiTokoSel();
   renderRules();
   const data = baca(KUNCI, null);
   muat(Array.isArray(data?.barang) ? data.barang : [], data?.opsi);
   renderData();
+  isiDbSel(); dbIsiForm(); poSegarkan(); poReset();
+  buka(location.hash.slice(1) || 'hitung');
 
   let prompt_;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; $('btnInstall').hidden = false; });

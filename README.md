@@ -11,6 +11,22 @@ Menghitung HPP produk impor (makanan & aksesoris anjing), pembagian biaya forwar
 
 Data HP dan laptop tersimpan terpisah (tidak tersinkron).
 
+## Menu (sidebar kanan)
+Di HP, sidebar dibuka lewat tombol **Menu** di header.
+
+- **Management**
+  - **Kalkulator**: hitung HPP dan harga jual. Barang bisa diambil dari Database Produk (**+ Dari Database**) atau disimpan ke sana (**Simpan ke Database**).
+  - **Rules**: biaya TikTok, Shopee, dan jual langsung.
+  - **Data Barang**: satu kali "Simpan" menjadi satu grup. Dari sini bisa langsung **Buat PO** atau **Packing**.
+  - **Pembuatan PO**: ambil barang dari grup (atau isi manual), isi supplier, harga satuan boleh diubah, lalu simpan, cetak/PDF, CSV, edit, hapus. Nomor otomatis `PO/YYYYMM/001`.
+- **Admin**: profil usaha (kop PO dan Packing List, awalan nomor PO, penandatangan) dan backup/pulihkan data (JSON).
+- **Packing**: packing list per grup. Dus diberi nomor berurutan, dus terakhir berisi sisa pcs, lengkap dengan volume dan berat produk.
+- **Database Produk**: daftar produk tetap (SKU, kategori, supplier, harga, isi dus, dimensi, berat).
+
+Grup yang disimpan dengan versi lama belum punya data harga, isi dus, dimensi, dan berat. PO tetap bisa dibuat (harga diisi manual), tetapi Packing meminta grup dihitung ulang dan disimpan lagi.
+
+Semua data (grup, PO, produk, rules, profil) tersimpan di browser per perangkat. Gunakan **Admin → Unduh backup** untuk memindahkan atau mengamankannya.
+
 ## Rumus
     Jumlah dus      = bulatkan ke atas (qty / isi per dus)
     Volume (m³)     = p × l × t (cm) / 1.000.000 × jumlah dus
@@ -51,3 +67,4 @@ Total modal sampai gudang: Rp24.400.000.
 - Forwarder yang menagih berdasarkan berat (kg) belum dihitung oleh aplikasi ini.
 - Impor makanan hewan memerlukan izin dan sertifikat kesehatan dari negara asal. Pastikan sebelum memesan.
 - Setelah mengubah file, naikkan versi `CACHE` di `sw.js`.
+- Berat di Packing adalah berat produk saja, belum termasuk dus dan kemasan.
