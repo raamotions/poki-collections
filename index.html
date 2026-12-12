@@ -122,7 +122,27 @@
       <!-- ================= PEMBUATAN PO ================= -->
       <div id="view-po" class="view" hidden>
         <section class="card">
+          <h2>PO dari screenshot</h2>
+          <div class="grid">
+            <label>Nomor PO <input id="ssNomor" readonly></label>
+            <label>Tanggal <input id="ssTanggal" type="date"></label>
+            <label class="wide">PO ditujukan untuk <input id="ssTujuan"></label>
+          </div>
+          <label class="ss-drop">Gambar screenshot (bisa pilih banyak, atau tempel dengan Ctrl+V)
+            <input id="ssFile" type="file" accept="image/*" multiple>
+          </label>
+          <div id="ssDaftar" class="ss-daftar"></div>
+          <p id="ssPesan" class="notice" role="status"></p>
+          <button type="button" id="btnSsSubmit" class="btn btn-primary btn-block">Submit PO</button>
+          <h3 class="rh">Data PDF</h3>
+          <div class="table-wrap"><table>
+            <thead><tr><th class="kiri">Nomor PO</th><th class="kiri">Ditujukan untuk</th><th class="kanan">Halaman</th><th class="kanan">Aksi</th></tr></thead>
+            <tbody id="ssBody"></tbody>
+          </table></div>
+        </section>
+        <section class="card">
           <h2 id="poJudulForm">Buat PO baru</h2>
+          <p class="hint">Isian manual, bila PO perlu rincian barang dan total.</p>
           <div class="grid">
             <label class="wide">Ambil barang dari grup (Data Barang)
               <select id="poGrup"></select>
@@ -203,7 +223,7 @@
             <label>Telepon <input data-ad="telp" inputmode="tel"></label>
             <label>Email <input data-ad="email" inputmode="email"></label>
             <label>Awalan nomor PO <input data-ad="poPrefix" maxlength="10"></label>
-            <label>Nama penandatangan <input data-ad="ttd"></label>
+            <label>PO ditujukan untuk <input data-ad="tujuan" placeholder="mis. Taotao"></label>
           </div>
         </section>
 

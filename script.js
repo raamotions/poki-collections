@@ -76,7 +76,7 @@ if (typeof module !== 'undefined') module.exports = { angka, bulatkan, ongkirBer
 /* ---------- Tampilan ---------- */
 
 if (typeof document !== 'undefined') {
-  const KUNCI = 'poki-hpp-v1', K_RULES = 'poki-rules-v2', K_KAT = 'poki-kategori', K_DATA = 'poki-data', K_PO = 'poki-po', K_DB = 'poki-db', K_ADMIN = 'poki-admin', K_RETUR = 'poki-retur';
+  const KUNCI = 'poki-hpp-v1', K_RULES = 'poki-rules-v2', K_KAT = 'poki-kategori', K_DATA = 'poki-data', K_PO = 'poki-po', K_DB = 'poki-db', K_ADMIN = 'poki-admin', K_RETUR = 'poki-retur', K_SERI = 'poki-po-seri';
   const $ = id => document.getElementById(id);
   const OPSI = ['namaGrup', 'forwarder', 'metode', 'mataUang', 'kurs', 'uangDapat'];
   const MP = [['tiktok', 'TikTok'], ['shopee', 'Shopee'], ['langsung', 'Jual langsung']];
@@ -124,7 +124,7 @@ if (typeof document !== 'undefined') {
   let grup = baca(K_DATA, []);
   const arr = k => { const v = baca(k, []); return Array.isArray(v) ? v : []; };
   let po = arr(K_PO), db = arr(K_DB);
-  const admin = { nama: 'Poki Collections', alamat: '', telp: '', email: '', poPrefix: 'PO', ttd: '', ...(baca(K_ADMIN, {}) || {}) };
+  const admin = { nama: 'Poki Collections', alamat: '', telp: '', email: '', poPrefix: 'PO', tujuan: '', ...(baca(K_ADMIN, {}) || {}) };
 
   const rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
   const rp2 = n => 'Rp ' + n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
@@ -536,7 +536,7 @@ if (typeof document !== 'undefined') {
 
   /* ================= Menu samping (kanan) & navigasi ================= */
 
-  const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN, K_RETUR];
+  const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN, K_RETUR, K_SERI];
   const VIEWS = {
     hitung: ['Management', 'Kalkulator'], rules: ['Management', 'Rules'],
     data: ['Management', 'Data Barang'], po: ['Management', 'Pembuatan PO'],
@@ -566,7 +566,7 @@ if (typeof document !== 'undefined') {
       else if (aktif) subTampil(btn, id, true);
     }
     if (v !== 'scan') kameraStop();
-    ({ hitung: perbarui, data: renderData, po: poSegarkan, packing: pkSegarkan, db: dbSegarkan, admin: adSegarkan, scan: rtRender })[v]?.();
+    ({ hitung: perbarui, data: renderData, po: () => { poSegarkan(); ssSegarkan(); }, packing: pkSegarkan, db: dbSegarkan, admin: adSegarkan, scan: rtRender })[v]?.();
     menuTampil(false);
     window.scrollTo(0, 0);
   }
@@ -789,12 +789,12 @@ if (typeof document !== 'undefined') {
 
   let poEdit = null;
 
-  function poNomorBaru() {
+  // Format: AWALAN-YYMMDD-001. Nomor urut terus bertambah mengikuti PO yang sudah disimpan.
+  let pdfPo = [];
+  function poNomorBaru(iso) {
     const pre = String(admin.poPrefix || 'PO').trim() || 'PO';
-    const d = new Date();
-    const awal = `${pre}/${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}/`;
-    const maks = po.reduce((m, x) => String(x.nomor).startsWith(awal) ? Math.max(m, parseInt(String(x.nomor).slice(awal.length), 10) || 0) : m, 0);
-    return awal + String(maks + 1).padStart(3, '0');
+    const maks = [...po, ...pdfPo].reduce((m, x) => Math.max(m, +(String(x.nomor).match(/-\d{6}-(\d+)$/)?.[1] || 0)), baca(K_SERI, {}).n || 0);
+    return `${pre}-${(iso || hariIni()).slice(2).replace(/-/g, '')}-${String(maks + 1).padStart(3, '0')}`;
   }
 
   function poSimbol() {
@@ -858,7 +858,8 @@ if (typeof document !== 'undefined') {
   function poReset() {
     poEdit = null;
     $('poGrup').value = '';
-    ['poSupplier', 'poKontak', 'poCatatan'].forEach(id => $(id).value = '');
+    ['poKontak', 'poCatatan'].forEach(id => $(id).value = '');
+    $('poSupplier').value = admin.tujuan;
     $('poMata').value = 'IDR';
     $('poNomor').value = poNomorBaru();
     $('poTanggal').value = hariIni();
@@ -943,7 +944,7 @@ if (typeof document !== 'undefined') {
       <tbody>${baris}</tbody>
       <tfoot><tr><td colspan="5" class="kanan"><b>Total</b></td><td class="kanan"><b>${uangMata(poTotalNilai(p), p.mata)}</b></td></tr></tfoot></table>
       ${p.catatan ? `<p><b>Catatan:</b><br>${baris_(p.catatan)}</p>` : ''}
-      <div class="ttd"><div>Dibuat oleh<span>${esc(admin.ttd || admin.nama)}</span></div><div>Disetujui supplier<span>&nbsp;</span></div></div>
+      <div class="ttd"><div>Dibuat oleh<span>${esc(admin.nama)}</span></div><div>Disetujui supplier<span>&nbsp;</span></div></div>
     </div>`;
   }
 
@@ -1066,9 +1067,146 @@ if (typeof document !== 'undefined') {
   $('btnPkCetak').addEventListener('click', () => {
     const h = pkAktif();
     if (h) cetakArea(`<div class="doc"><div class="doc-top"><div><h1>PACKING LIST</h1><p>${esc(h.g.nama)}<br>Tanggal ${esc(h.g.tanggal)}</p></div>${docKop()}</div>${pkTabel(h)}
-      <div class="ttd"><div>Disiapkan oleh<span>${esc(admin.ttd || admin.nama)}</span></div><div>Diperiksa<span>&nbsp;</span></div></div></div>`);
+      <div class="ttd"><div>Disiapkan oleh<span>${esc(admin.nama)}</span></div><div>Diperiksa<span>&nbsp;</span></div></div></div>`);
   });
   $('btnPkCsv').addEventListener('click', () => { const h = pkAktif(); if (h) pkCsv(h); });
+
+  /* ================= PO dari screenshot ================= */
+
+  let ssGambar = [];
+
+  // PDF disimpan di IndexedDB karena terlalu besar untuk localStorage
+  const pdfDb = (mode, aksi) => new Promise((ok, gagal) => {
+    const buka_ = indexedDB.open('poki-pdf', 1);
+    buka_.onupgradeneeded = () => buka_.result.createObjectStore('po', { keyPath: 'id' });
+    buka_.onerror = () => gagal(buka_.error);
+    buka_.onsuccess = () => {
+      const tx = buka_.result.transaction('po', mode), req = aksi(tx.objectStore('po'));
+      tx.oncomplete = () => { buka_.result.close(); ok(req.result); };
+      tx.onabort = () => { buka_.result.close(); gagal(tx.error); };
+    };
+  });
+
+  function ssPesan(teks, salah) { $('ssPesan').textContent = teks; $('ssPesan').classList.toggle('error', !!salah); }
+  const ssNomorIsi = () => { $('ssNomor').value = poNomorBaru($('ssTanggal').value); };
+
+  async function ssSegarkan() {
+    try { pdfPo = (await pdfDb('readonly', t => t.getAll())).sort((a, b) => b.dibuat - a.dibuat); }
+    catch (e) { ssPesan('Penyimpanan PDF tidak bisa dibuka di browser ini.', true); }
+    if (!$('ssTanggal').value) $('ssTanggal').value = hariIni();
+    if (!$('ssTujuan').value) $('ssTujuan').value = admin.tujuan;
+    ssNomorIsi();
+    if (!poEdit) $('poNomor').value = poNomorBaru($('poTanggal').value);
+    $('ssBody').innerHTML = pdfPo.map(p => `<tr><td>${esc(p.nomor)}</td><td>${esc(p.tujuan)}</td><td>${p.halaman}</td><td><button type="button" class="btn btn-primary btn-small" data-ss="unduh" data-id="${esc(p.id)}">Unduh PDF</button><button type="button" class="btn btn-danger btn-small" data-ss="hapus" data-id="${esc(p.id)}">Hapus</button></td></tr>`).join('')
+      || '<tr><td colspan="4">Belum ada PDF. Unggah screenshot lalu tekan Submit PO.</td></tr>';
+  }
+
+  function ssTampil() {
+    $('ssDaftar').innerHTML = ssGambar.map((g, i) => `<figure><img src="${g.url}" alt="Halaman ${i + 1}"><figcaption>Hal. ${i + 1}
+      <span><button type="button" class="btn btn-ghost btn-small" data-naik="${i}" aria-label="Majukan halaman"${i ? '' : ' disabled'}>←</button>
+      <button type="button" class="btn btn-danger btn-small" data-buang="${i}" aria-label="Hapus gambar">✕</button></span></figcaption></figure>`).join('');
+  }
+
+  function ssTambah(files) {
+    for (const f of files) if (f.type.startsWith('image/')) ssGambar.push({ file: f, url: URL.createObjectURL(f) });
+    ssPesan('');
+    ssTampil();
+  }
+
+  // Satu screenshot = satu halaman A4 (200 dpi), dengan kop nomor PO di atas
+  async function ssHalaman(g, no, info) {
+    const img = new Image();
+    img.src = g.url;
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: 1654, height: 2339 }), x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#000'; x.font = 'bold 40px system-ui, sans-serif';
+    x.fillText(info.nomor, 60, 90, 750);
+    x.font = '30px system-ui, sans-serif';
+    x.fillText(`Ditujukan untuk: ${info.tujuan}`, 60, 140, 1530);
+    x.textAlign = 'right';
+    x.fillText(`${admin.nama}  |  ${tglIndo(info.tanggal)}  |  Hal. ${no}/${ssGambar.length}`, 1594, 90, 750);
+    x.fillRect(60, 165, 1534, 3);
+    const atas = 200, s = Math.min(1614 / img.width, (2339 - atas - 40) / img.height);
+    const w = img.width * s, h = img.height * s;
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(img, (1654 - w) / 2, atas + (2339 - atas - 40 - h) / 2, w, h);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92));
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+
+  // Penulis PDF sederhana: tiap halaman berisi satu gambar JPEG penuh
+  function buatPdf(halaman) {
+    const bagian = [], posisi = [];
+    let panjang = 0;
+    const tulisB = d => { const b = typeof d === 'string' ? new TextEncoder().encode(d) : d; bagian.push(b); panjang += b.length; };
+    const objek = (n, kamus, isi) => {
+      posisi[n] = panjang;
+      tulisB(`${n} 0 obj\n${kamus}\n`);
+      if (isi) { tulisB('stream\n'); tulisB(isi); tulisB('\nendstream\n'); }
+      tulisB('endobj\n');
+    };
+    tulisB('%PDF-1.4\n');
+    objek(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    objek(2, `<< /Type /Pages /Count ${halaman.length} /Kids [${halaman.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`);
+    halaman.forEach((jpg, i) => {
+      const n = 3 + i * 3, gambar = 'q 595 0 0 842 0 0 cm /G Do Q';
+      objek(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${n + 1} 0 R /Resources << /XObject << /G ${n + 2} 0 R >> >> >>`);
+      objek(n + 1, `<< /Length ${gambar.length} >>`, gambar);
+      objek(n + 2, `<< /Type /XObject /Subtype /Image /Width 1654 /Height 2339 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
+    });
+    const xref = panjang, total = posisi.length;
+    tulisB(`xref\n0 ${total}\n0000000000 65535 f \n${posisi.slice(1).map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    return new Blob(bagian, { type: 'application/pdf' });
+  }
+
+  function ssUnduh(p) {
+    const url = URL.createObjectURL(p.blob);
+    Object.assign(document.createElement('a'), { href: url, download: p.nomor.replace(/[\\/:*?"<>|]/g, '-') + '.pdf' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  $('ssFile').addEventListener('change', e => { ssTambah(e.target.files); e.target.value = ''; });
+  document.addEventListener('paste', e => { if (location.hash === '#po' && e.clipboardData.files.length) ssTambah(e.clipboardData.files); });
+  $('ssTanggal').addEventListener('change', ssNomorIsi);
+  $('ssDaftar').addEventListener('click', e => {
+    const d = e.target.closest('button')?.dataset;
+    if (!d) return;
+    if (d.naik) { const i = +d.naik; [ssGambar[i - 1], ssGambar[i]] = [ssGambar[i], ssGambar[i - 1]]; }
+    else URL.revokeObjectURL(ssGambar.splice(+d.buang, 1)[0].url);
+    ssTampil();
+  });
+  $('btnSsSubmit').addEventListener('click', async () => {
+    const tanggal = $('ssTanggal').value, tujuan = $('ssTujuan').value.trim();
+    if (!tanggal) return ssPesan('Isi tanggal PO.', true);
+    if (!tujuan) return ssPesan('Isi PO ditujukan untuk.', true);
+    if (!ssGambar.length) return ssPesan('Unggah minimal satu screenshot.', true);
+    $('btnSsSubmit').disabled = true;
+    ssPesan('Membuat PDF…');
+    try {
+      const info = { nomor: poNomorBaru(tanggal), tanggal, tujuan }, halaman = [];
+      for (const [i, g] of ssGambar.entries()) halaman.push(await ssHalaman(g, i + 1, info));
+      const p = { ...info, id: idBaru(), dibuat: Date.now(), halaman: halaman.length, blob: buatPdf(halaman) };
+      await pdfDb('readwrite', t => t.put(p));
+      tulis(K_SERI, { n: +info.nomor.split('-').pop() });
+      ssGambar.forEach(g => URL.revokeObjectURL(g.url));
+      ssGambar = [];
+      ssTampil();
+      await ssSegarkan();
+      ssPesan(`${p.nomor} tersimpan di Data PDF.`);
+      ssUnduh(p);
+    } catch (e) {
+      ssPesan('Gagal membuat PDF. Cek format gambar dan sisa penyimpanan perangkat.', true);
+    }
+    $('btnSsSubmit').disabled = false;
+  });
+  $('ssBody').addEventListener('click', async e => {
+    const d = e.target.closest('button')?.dataset;
+    const p = d && pdfPo.find(x => x.id === d.id);
+    if (!p) return;
+    if (d.ss === 'unduh') ssUnduh(p);
+    else if (confirm(`Hapus PDF ${p.nomor}?`)) { await pdfDb('readwrite', t => t.delete(p.id)); ssSegarkan(); }
+  });
 
   /* ================= Scan Retur ================= */
 
@@ -1209,7 +1347,8 @@ if (typeof document !== 'undefined') {
   $('btnHapusSemua').addEventListener('click', () => {
     if (!confirm('Hapus SEMUA data (grup barang, PO, database produk, retur, rules, profil)? Tidak bisa dibatalkan. Sebaiknya unduh backup dulu.')) return;
     try { SEMUA_KUNCI.forEach(k => localStorage.removeItem(k)); } catch (err) { /* abaikan */ }
-    location.reload();
+    try { indexedDB.deleteDatabase('poki-pdf'); } catch (err) { /* abaikan */ }
+    setTimeout(() => location.reload(), 300);
   });
 
   isiTokoSel();
