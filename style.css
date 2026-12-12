@@ -131,7 +131,6 @@ summary small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
 .sb-parent .chev{transition:transform .15s}
 .sb-parent[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .sb-sub{position:absolute;top:calc(100% - 4px);left:8px;min-width:210px;display:grid;gap:2px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 28px #3b1f0e26}
-#subRetur{left:148px}
 @media (max-width:760px){
   .layout{display:block}
   .menu-toggle{display:inline-block}
@@ -153,10 +152,23 @@ summary small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
 .ss-daftar img{width:100%;height:130px;object-fit:contain}
 .ss-daftar figcaption{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;font-weight:700}
 
+/* ===== Penjualan & Scan Barang ===== */
+.sku-salin{font:inherit;font-weight:700;color:var(--orange-dark);background:var(--peach);border:0;border-radius:8px;padding:4px 8px;cursor:pointer}
+.rinci{margin:6px 0 0;padding-left:18px;white-space:normal;text-align:left}
+.jl-item{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+.packed{background:#dcfce7;border:1.5px solid var(--green);border-radius:14px;padding:12px;margin-bottom:10px}
+.packed>b{color:var(--green)}
+.tag.hijau{background:#dcfce7;color:var(--green)}
+.dialog{width:min(440px,92vw);border:2px solid var(--green);border-radius:20px;padding:18px;color:var(--ink)}
+.dialog.tolak{border-color:var(--red)}
+.dialog.tolak h2{color:var(--red)}
+.dialog::backdrop{background:#3b1f0e99}
+.dialog .actions{margin-top:14px}
+
 /* ===== Scan Retur ===== */
 .rt-resi{margin:14px 0 8px}
 .rt-resi input{font-size:1.15rem}
-#rtKamera{margin:10px auto 0;max-width:520px;border-radius:14px;overflow:hidden}
+.kamera{margin:10px auto 0;max-width:520px;border-radius:14px;overflow:hidden}
 #rtPesan{margin:10px 0 0}
 
 /* ===== Halaman baru ===== */

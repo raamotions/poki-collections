@@ -196,7 +196,7 @@
             <span class="row"><input id="rtResi" placeholder="Scan atau ketik, lalu Enter" autocomplete="off" autocapitalize="characters" enterkeyhint="done"><button type="button" id="btnRtSimpan" class="btn btn-primary">Simpan</button></span>
           </label>
           <button type="button" id="btnRtKamera" class="btn btn-ghost btn-block">Scan pakai kamera</button>
-          <div id="rtKamera" hidden></div>
+          <div id="rtKamera" class="kamera" hidden></div>
           <p id="rtPesan" class="notice" role="status"></p>
         </section>
         <section class="card">
@@ -238,6 +238,56 @@
           <input type="file" id="fileRestore" accept="application/json,.json" hidden>
         </section>
       </div>
+
+      <!-- ================= PENJUALAN ================= -->
+      <div id="view-jual" class="view" hidden>
+        <section class="card">
+          <h2 id="jlJudul">Tambah penjualan</h2>
+          <div class="grid">
+            <label class="wide">Nomor resi <input id="jlResi" autocomplete="off" autocapitalize="characters"></label>
+            <label>Tanggal <input id="jlTanggal" type="date"></label>
+            <label>Asal <select id="jlAsal"><option>TikTok</option><option>Shopee</option><option>Jual Langsung</option></select></label>
+            <label class="wide">Nama pembeli <input id="jlPembeli"></label>
+            <label class="wide">Produk (dari Database Produk) <select id="jlProduk"></select></label>
+            <label>Jumlah <input id="jlQty" inputmode="numeric" value="1"></label>
+            <button type="button" id="btnJlTambah" class="btn btn-ghost">+ Tambah produk</button>
+          </div>
+          <div id="jlItems"></div>
+          <p id="jlPesan" class="notice error" role="alert"></p>
+          <div class="actions">
+            <button type="button" id="btnJlSimpan" class="btn btn-primary">Simpan penjualan</button>
+            <button type="button" id="btnJlBatal" class="btn btn-ghost" hidden>Batal edit</button>
+          </div>
+        </section>
+        <section class="card">
+          <h2>Daftar penjualan</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th class="kiri">Resi</th><th class="kiri">Rincian</th><th class="kiri">Status</th><th class="kanan">Aksi</th></tr></thead>
+            <tbody id="jlBody"></tbody>
+          </table></div>
+        </section>
+      </div>
+
+      <!-- ================= SCAN BARANG ================= -->
+      <div id="view-pkscan" class="view" hidden>
+        <section class="card">
+          <h2>Scan Barang</h2>
+          <label class="rt-resi">Nomor resi
+            <span class="row"><input id="sbResi" placeholder="Scan atau ketik, lalu Enter" autocomplete="off" autocapitalize="characters" enterkeyhint="done"><button type="button" id="btnSbCek" class="btn btn-primary">Cek</button></span>
+          </label>
+          <button type="button" id="btnSbKamera" class="btn btn-ghost btn-block">Scan pakai kamera</button>
+          <div id="sbKamera" class="kamera" hidden></div>
+        </section>
+        <section class="card">
+          <h2>Sudah dipacking <span id="sbJumlah" class="tag"></span></h2>
+          <div id="sbDaftar"></div>
+        </section>
+      </div>
+      <dialog id="sbDialog" class="dialog" tabindex="-1">
+        <h2 id="sbDlgJudul"></h2>
+        <div id="sbDlgIsi"></div>
+        <div class="actions"><button type="button" id="btnSbOk" class="btn btn-primary">OK</button><button type="button" id="btnSbTutup" class="btn btn-ghost">Batal</button></div>
+      </dialog>
 
       <!-- ================= PACKING ================= -->
       <div id="view-packing" class="view" hidden>
@@ -323,8 +373,16 @@
         <div id="subRetur" class="sb-sub" hidden>
           <a href="#scan" data-view="scan">Scan Retur</a>
         </div>
-        <a href="#admin" data-view="admin">Admin</a>
-        <a href="#packing" data-view="packing">Packing</a>
+        <button type="button" id="btnAdminMenu" class="sb-parent" aria-expanded="false" aria-controls="subAdmin">Admin <span class="chev" aria-hidden="true">▾</span></button>
+        <div id="subAdmin" class="sb-sub" hidden>
+          <a href="#admin" data-view="admin">Profil &amp; Backup</a>
+          <a href="#jual" data-view="jual">Penjualan</a>
+        </div>
+        <button type="button" id="btnPack" class="sb-parent" aria-expanded="false" aria-controls="subPack">Packing <span class="chev" aria-hidden="true">▾</span></button>
+        <div id="subPack" class="sb-sub" hidden>
+          <a href="#packing" data-view="packing">Packing List</a>
+          <a href="#pkscan" data-view="pkscan">Scan Barang</a>
+        </div>
         <a href="#db" data-view="db">Database Produk</a>
       </nav>
     </aside>

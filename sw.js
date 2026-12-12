@@ -1,5 +1,5 @@
 // Naikkan versi setiap kali file aplikasi diubah
-const CACHE = 'poki-hpp-v11';
+const CACHE = 'poki-hpp-v12';
 const FILES = ['./', 'index.html', 'style.css', 'script.js', 'vendor/html5-qrcode.min.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

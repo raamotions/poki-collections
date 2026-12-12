@@ -76,7 +76,7 @@ if (typeof module !== 'undefined') module.exports = { angka, bulatkan, ongkirBer
 /* ---------- Tampilan ---------- */
 
 if (typeof document !== 'undefined') {
-  const KUNCI = 'poki-hpp-v1', K_RULES = 'poki-rules-v2', K_KAT = 'poki-kategori', K_DATA = 'poki-data', K_PO = 'poki-po', K_DB = 'poki-db', K_ADMIN = 'poki-admin', K_RETUR = 'poki-retur', K_SERI = 'poki-po-seri';
+  const KUNCI = 'poki-hpp-v1', K_RULES = 'poki-rules-v2', K_KAT = 'poki-kategori', K_DATA = 'poki-data', K_PO = 'poki-po', K_DB = 'poki-db', K_ADMIN = 'poki-admin', K_RETUR = 'poki-retur', K_SERI = 'poki-po-seri', K_JUAL = 'poki-jual';
   const $ = id => document.getElementById(id);
   const OPSI = ['namaGrup', 'forwarder', 'metode', 'mataUang', 'kurs', 'uangDapat'];
   const MP = [['tiktok', 'TikTok'], ['shopee', 'Shopee'], ['langsung', 'Jual langsung']];
@@ -536,11 +536,11 @@ if (typeof document !== 'undefined') {
 
   /* ================= Menu samping (kanan) & navigasi ================= */
 
-  const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN, K_RETUR, K_SERI];
+  const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN, K_RETUR, K_SERI, K_JUAL];
   const VIEWS = {
     hitung: ['Management', 'Kalkulator'], rules: ['Management', 'Rules'],
     data: ['Management', 'Data Barang'], po: ['Management', 'Pembuatan PO'],
-    scan: ['Retur', 'Scan Retur'], admin: ['Admin'], packing: ['Packing'], db: ['Database Produk']
+    scan: ['Retur', 'Scan Retur'], admin: ['Admin', 'Profil & Backup'], jual: ['Admin', 'Penjualan'], packing: ['Packing', 'Packing List'], pkscan: ['Packing', 'Scan Barang'], db: ['Database Produk']
   };
   const sb = $('sidebar');
 
@@ -565,8 +565,9 @@ if (typeof document !== 'undefined') {
       if (!hp.matches) subTampil(btn, id, false);
       else if (aktif) subTampil(btn, id, true);
     }
-    if (v !== 'scan') kameraStop();
-    ({ hitung: perbarui, data: renderData, po: () => { poSegarkan(); ssSegarkan(); }, packing: pkSegarkan, db: dbSegarkan, admin: adSegarkan, scan: rtRender })[v]?.();
+    kameraStop();
+    if ($('sbDialog').open) $('sbDialog').close();
+    ({ hitung: perbarui, data: renderData, po: () => { poSegarkan(); ssSegarkan(); }, packing: pkSegarkan, db: dbSegarkan, admin: adSegarkan, scan: rtRender, jual: jlSegarkan, pkscan: sbRender })[v]?.();
     menuTampil(false);
     window.scrollTo(0, 0);
   }
@@ -580,10 +581,11 @@ if (typeof document !== 'undefined') {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && sb.classList.contains('open')) { menuTampil(false); $('btnMenu').focus(); }
   });
-  const SUBMENU = [['btnMgmt', 'subMgmt', 'Management'], ['btnRetur', 'subRetur', 'Retur']];
+  const SUBMENU = [['btnMgmt', 'subMgmt', 'Management'], ['btnRetur', 'subRetur', 'Retur'], ['btnAdminMenu', 'subAdmin', 'Admin'], ['btnPack', 'subPack', 'Packing']];
   const hp = window.matchMedia('(max-width: 760px)');
   function subTampil(btn, id, tampil) {
     $(id).hidden = !tampil;
+    $(id).style.left = hp.matches ? '' : $(btn).offsetLeft + 'px';
     $(btn).setAttribute('aria-expanded', String(tampil));
   }
   const tutupDropdown = kecuali => SUBMENU.forEach(([b, s]) => { if (b !== kecuali) subTampil(b, s, false); });
@@ -794,7 +796,7 @@ if (typeof document !== 'undefined') {
     const daftar = db.filter(x => !q || `${x.sku} ${x.nama} ${x.kategori} ${x.supplier}`.toLowerCase().includes(q));
     $('dbJumlah').textContent = db.length ? (q ? `${daftar.length} / ${db.length}` : String(db.length)) : '';
     $('dbBody').innerHTML = daftar.length ? daftar.map(x => `<tr>
-      <td class="kiri">${esc(x.sku)}</td><td class="kiri">${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))}</td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${esc(x.supplier || '–')}</td>
+      <td class="kiri"><button type="button" class="sku-salin" data-sku="${esc(x.sku)}" title="Klik untuk menyalin">${esc(x.sku)} ⧉</button></td><td class="kiri">${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))}</td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${esc(x.supplier || '–')}</td>
       <td class="kanan">${x.harga > 0 ? uangMata(x.harga, x.mata) : '–'}</td>
       <td class="kanan">${x.isi > 0 ? num(x.isi) : '–'}</td>
       <td class="kanan">${x.p > 0 && x.l > 0 && x.t > 0 ? `${num(x.p, 2)} × ${num(x.l, 2)} × ${num(x.t, 2)}` : '–'}</td>
@@ -1326,37 +1328,175 @@ if (typeof document !== 'undefined') {
     document.head.append(s);
   });
 
+  let kameraUi = null;
+  function kameraTutupUi() {
+    if (!kameraUi) return;
+    $(kameraUi.kotak).hidden = true;
+    $(kameraUi.tombol).textContent = 'Scan pakai kamera';
+  }
+
   async function kameraStop() {
     if (!kamera || kameraProses) return;
     const k = kamera;
     kamera = null;
     try { await k.stop(); k.clear(); } catch (e) { /* sudah berhenti */ }
-    $('rtKamera').hidden = true;
-    $('btnRtKamera').textContent = 'Scan pakai kamera';
+    kameraTutupUi();
   }
 
-  async function kameraMulai() {
+  async function kameraMulai(ui) {
     kameraProses = true;
-    $('rtKamera').hidden = false;
-    $('btnRtKamera').textContent = 'Membuka kamera…';
+    kameraUi = ui;
+    $(ui.kotak).hidden = false;
+    $(ui.tombol).textContent = 'Membuka kamera…';
     try {
       await muatPustaka();
-      kamera = new Html5Qrcode('rtKamera');
+      kamera = new Html5Qrcode(ui.kotak);
       kodeAkhir = '';
       await kamera.start({ facingMode: 'environment' },
         { fps: 10, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(h * 0.5) }) },
-        kode => { if (kode !== kodeAkhir) { kodeAkhir = kode; rtSimpan(kode); } });
-      $('btnRtKamera').textContent = 'Tutup kamera';
+        kode => { if (kode !== kodeAkhir && !$('sbDialog').open) { kodeAkhir = kode; ui.terima(kode); } });
+      $(ui.tombol).textContent = 'Tutup kamera';
     } catch (e) {
       kamera = null;
-      $('rtKamera').hidden = true;
-      $('btnRtKamera').textContent = 'Scan pakai kamera';
-      rtPesan('Kamera tidak bisa dibuka. Izinkan akses kamera dan buka aplikasi lewat alamat https, atau ketik resinya.', true);
+      kameraTutupUi();
+      toast('Kamera tidak bisa dibuka. Izinkan akses kamera dan pakai alamat https, atau ketik resinya.');
     }
     kameraProses = false;
-    if (location.hash !== '#scan') kameraStop();
+    if (location.hash !== ui.hash) kameraStop();
   }
-  $('btnRtKamera').addEventListener('click', () => { if (!kameraProses) kamera ? kameraStop() : kameraMulai(); });
+  for (const ui of [
+    { hash: '#scan', tombol: 'btnRtKamera', kotak: 'rtKamera', terima: rtSimpan },
+    { hash: '#pkscan', tombol: 'btnSbKamera', kotak: 'sbKamera', terima: k => sbCek(k) }
+  ]) $(ui.tombol).addEventListener('click', () => { if (!kameraProses) kamera ? kameraStop() : kameraMulai(ui); });
+
+  /* ================= Penjualan ================= */
+
+  let jual = arr(K_JUAL), jlItem = [], jlEdit = null, sbTunggu = null;
+  const rapi = t => String(t).trim().toUpperCase();
+  const rincian = x => `<ul class="rinci">${x.items.map(i => `<li><b>${i.qty}×</b> ${esc(i.nama)} <small>${esc(i.sku)}</small></li>`).join('')}</ul>`;
+  const info = x => `${esc(x.asal)} · ${esc(x.pembeli || 'tanpa nama')} · ${tglIndo(x.tanggal)}`;
+
+  function jlTampilItem() {
+    $('jlItems').innerHTML = jlItem.map((i, n) => `<p class="jl-item"><span><b>${i.qty}×</b> ${esc(i.nama)} <small>${esc(i.sku)}</small></span><button type="button" class="btn btn-danger btn-small" data-n="${n}" aria-label="Hapus produk">✕</button></p>`).join('');
+  }
+
+  function jlReset() {
+    jlEdit = null; jlItem = [];
+    ['jlResi', 'jlPembeli'].forEach(id => $(id).value = '');
+    $('jlTanggal').value = hariIni();
+    $('jlQty').value = 1;
+    $('jlPesan').textContent = '';
+    $('jlJudul').textContent = 'Tambah penjualan';
+    $('btnJlBatal').hidden = true;
+    jlTampilItem();
+  }
+
+  function jlSegarkan() {
+    $('jlProduk').innerHTML = db.map(x => `<option value="${esc(x.id)}">${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))} (${esc(x.sku)})</option>`).join('')
+      || '<option value="">Database Produk masih kosong</option>';
+    if (!$('jlTanggal').value) $('jlTanggal').value = hariIni();
+    $('jlBody').innerHTML = jual.map(x => `<tr><td>${esc(x.resi)}</td><td class="kiri">${info(x)}${rincian(x)}</td><td class="kiri">${x.dipacking ? '<span class="tag hijau">Sudah dipacking</span>' : 'Belum dipacking'}</td><td><button type="button" class="btn btn-ghost btn-small" data-jl="edit" data-id="${esc(x.id)}">Edit</button><button type="button" class="btn btn-danger btn-small" data-jl="hapus" data-id="${esc(x.id)}">Hapus</button></td></tr>`).join('')
+      || '<tr><td colspan="4">Belum ada penjualan.</td></tr>';
+  }
+
+  $('btnJlTambah').addEventListener('click', () => {
+    const p = db.find(x => x.id === $('jlProduk').value), qty = Math.floor(+$('jlQty').value);
+    if (!p || !(qty > 0)) return void ($('jlPesan').textContent = 'Pilih produk dan isi jumlah. Produk ditambah di menu Database Produk.');
+    const ada = jlItem.find(i => i.sku === p.sku);
+    if (ada) ada.qty += qty;
+    else jlItem.push({ sku: p.sku, nama: [p.nama, p.varian, p.warna].filter(Boolean).join(' · '), qty });
+    $('jlPesan').textContent = '';
+    $('jlQty').value = 1;
+    jlTampilItem();
+  });
+  $('jlItems').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) { jlItem.splice(+b.dataset.n, 1); jlTampilItem(); }
+  });
+  $('btnJlSimpan').addEventListener('click', () => {
+    const resi = rapi($('jlResi').value), salah = t => void ($('jlPesan').textContent = t);
+    if (!resi) return salah('Isi nomor resi.');
+    if (!jlItem.length) return salah('Tekan "+ Tambah produk" minimal satu kali.');
+    if (jual.some(x => x.resi === resi && x.id !== jlEdit)) return salah(`Resi ${resi} sudah ada di Penjualan.`);
+    const lama = jual.find(x => x.id === jlEdit);
+    const rec = { id: jlEdit || idBaru(), resi, tanggal: $('jlTanggal').value || hariIni(), asal: $('jlAsal').value, pembeli: $('jlPembeli').value.trim(), items: jlItem, dipacking: lama?.dipacking || '' };
+    const baru = lama ? jual.map(x => x === lama ? rec : x) : [rec, ...jual];
+    if (!tulis(K_JUAL, baru)) return salah('Gagal menyimpan: penyimpanan browser penuh atau diblokir.');
+    jual = baru;
+    jlReset(); jlSegarkan();
+    toast('Penjualan tersimpan.');
+  });
+  $('btnJlBatal').addEventListener('click', jlReset);
+  $('jlBody').addEventListener('click', e => {
+    const d = e.target.closest('button')?.dataset, x = d && jual.find(j => j.id === d.id);
+    if (!x) return;
+    if (d.jl === 'edit') {
+      jlReset();
+      jlEdit = x.id; jlItem = x.items.map(i => ({ ...i }));
+      for (const [id, v] of [['jlResi', x.resi], ['jlTanggal', x.tanggal], ['jlAsal', x.asal], ['jlPembeli', x.pembeli]]) $(id).value = v;
+      $('jlJudul').textContent = 'Edit penjualan';
+      $('btnJlBatal').hidden = false;
+      jlTampilItem();
+      $('jlJudul').scrollIntoView({ behavior: 'smooth' });
+    } else if (confirm(`Hapus penjualan ${x.resi}?`)) {
+      jual = jual.filter(j => j !== x);
+      tulis(K_JUAL, jual);
+      if (jlEdit === x.id) jlReset();
+      jlSegarkan();
+    }
+  });
+
+  /* ================= Scan Barang ================= */
+
+  function sbRender() {
+    const sudah = jual.filter(x => x.dipacking).sort((a, b) => b.dipacking.localeCompare(a.dipacking));
+    $('sbJumlah').textContent = `${sudah.length} dari ${jual.length} pesanan`;
+    $('sbDaftar').innerHTML = sudah.map(x => `<div class="packed"><b>✓ ${esc(x.resi)}</b><div>${info(x)} · discan ${waktuIndo(x.dipacking)}</div>${rincian(x)}</div>`).join('')
+      || '<p class="notice">Belum ada barang yang discan.</p>';
+  }
+
+  function sbCek(teks) {
+    const resi = rapi(teks);
+    if (!resi || $('sbDialog').open) return;
+    const x = jual.find(j => j.resi === resi), ok = x && !x.dipacking;
+    sbTunggu = ok ? x.id : null;
+    $('sbDlgJudul').textContent = ok ? 'Rincian pesanan' : 'Ditolak';
+    $('sbDialog').classList.toggle('tolak', !ok);
+    $('sbDlgIsi').innerHTML = ok ? `<p><b>${esc(x.resi)}</b><br>${info(x)}</p>${rincian(x)}`
+      : `<p>${x ? `Resi <b>${esc(resi)}</b> sudah pernah discan pada ${waktuIndo(x.dipacking)}.` : `Resi <b>${esc(resi)}</b> tidak ada di menu Penjualan.`}</p>`;
+    $('btnSbOk').hidden = !ok;
+    $('btnSbTutup').textContent = ok ? 'Batal' : 'Tutup';
+    $('sbDialog').showModal();
+    $('sbDialog').focus(); // agar Enter dari scanner tidak menekan OK
+    if (navigator.vibrate) navigator.vibrate(ok ? 80 : [80, 60, 80]);
+  }
+  const sbDariKolom = () => { const v = $('sbResi').value; $('sbResi').value = ''; sbCek(v); };
+  $('btnSbCek').addEventListener('click', sbDariKolom);
+  $('sbResi').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sbDariKolom(); } });
+  $('btnSbOk').addEventListener('click', () => {
+    const x = jual.find(j => j.id === sbTunggu);
+    if (x) {
+      x.dipacking = new Date().toISOString();
+      if (!tulis(K_JUAL, jual)) { x.dipacking = ''; toast('Gagal menyimpan.'); }
+      sbRender();
+    }
+    $('sbDialog').close();
+  });
+  $('btnSbTutup').addEventListener('click', () => $('sbDialog').close());
+  $('sbDialog').addEventListener('close', () => { sbTunggu = null; kodeAkhir = ''; if (location.hash === '#pkscan') $('sbResi').focus(); });
+
+  async function salin(teks) {
+    try { await navigator.clipboard.writeText(teks); }
+    catch (e) {
+      const t = Object.assign(document.createElement('textarea'), { value: teks });
+      document.body.append(t); t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) return toast('Gagal menyalin SKU.');
+    }
+    toast(`${teks} disalin`);
+  }
+  $('dbBody').addEventListener('click', e => { const b = e.target.closest('[data-sku]'); if (b) salin(b.dataset.sku); });
 
   /* ================= Admin ================= */
 
@@ -1378,6 +1518,7 @@ if (typeof document !== 'undefined') {
     if (k === K_KAT) return Array.isArray(v) && v.every(x => typeof x === 'string');
     if (k === K_DATA) return Array.isArray(v) && v.every(g => obj(g) && Array.isArray(g.rows));
     if (k === K_PO) return Array.isArray(v) && v.every(p => obj(p) && Array.isArray(p.items));
+    if (k === K_JUAL) return Array.isArray(v) && v.every(x => obj(x) && Array.isArray(x.items));
     if (k === K_RETUR) return Array.isArray(v) && v.every(obj);
     if (k === K_DB) return Array.isArray(v) && v.every(obj);
     return obj(v);
