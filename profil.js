@@ -28,34 +28,18 @@
   }
 
   async function karyawan() {
-    const bln = bulanKey(), kini = new Date(), y = kini.getFullYear(), m = kini.getMonth();
-    const [bn, j, g, s, a] = await Promise.all([
-      db().doc(`bonus/${saya.uid}`).get(),
-      db().doc('config/jadwal').get(), db().doc(`gaji/${saya.uid}`).get(), db().doc(`stats/${saya.uid}`).get(),
-      db().collection(`absensi/${saya.uid}/hari`).where('tgl', '>=', `${bln}-01`).where('tgl', '<=', `${bln}-31`).get()]);
-    const jadwal = { ...BAWAAN, ...j.data() }, absen = Object.fromEntries(a.docs.map(d => [d.id, d.data({ serverTimestamps: 'estimate' })]));
-    const perHari = Math.max(1, menit(jadwal.pulang) - menit(jadwal.masuk));
-    let kerja = 0, target = 0, sel = HARI.map(h => `<small>${h}</small>`).join('') + '<i></i>'.repeat(new Date(y, m, 1).getDay());
-    for (let t = 1; t <= new Date(y, m + 1, 0).getDate(); t++) {
-      const d = new Date(y, m, t), r = absen[tglKey(d)], wajib = jadwal.hari.includes(d.getDay());
-      if (wajib) target += perHari;
-      let warna = wajib && tglKey(d) < tglKey(kini) ? 'merah' : '';
-      if (r) {
-        const keluar = r.pulang?.toDate();
-        if (keluar) kerja += Math.min(perHari, Math.max(0, (keluar - r.masuk.toDate()) / 60000));
-        warna = keluar && menitHari(keluar) <= menit(jadwal.pulang) - 60 ? 'kuning' : 'hijau';
-      }
-      sel += `<span class="${warna}">${t}</span>`;
-    }
-    const gaji = g.data()?.nominal || 0, st = s.data() || {}, hariIni = absen[tglKey(kini)];
+    const bln = bulanKey();
+    const [k, s] = await Promise.all([window.pokiSaya(saya, BAWAAN), db().doc(`stats/${saya.uid}`).get()]);
+    const st = s.data() || {}, r = k.baris.find(x => x.tgl === tglKey(new Date()));
     const jam = n => (n / 60).toLocaleString('id-ID', { maximumFractionDigits: 1 });
     $('pfIsi').innerHTML = `<section class="card"><div class="stats">
       ${stat('Scan bulan ini', st['b' + bln] || 0)}${stat('Scan keseluruhan', st.total || 0)}
-      ${stat('Gaji didapat', rp(target ? gaji * Math.min(1, kerja / target) : 0))}${stat('Gaji total', rp(gaji))}${stat('Bonus bulan ini', rp(bn.data()?.['b' + bln]?.nominal))}
-      ${stat('Jam kerja / sebulan', `${jam(kerja)} / ${jam(target)} jam`)}</div>
-      <div class="actions"><button class="btn btn-primary btn-block" data-absen="${hariIni ? 'pulang' : 'masuk'}" ${hariIni?.pulang ? 'disabled' : ''}>${!hariIni ? 'Absen masuk' : hariIni.pulang ? 'Absensi hari ini selesai' : 'Absen pulang'}</button></div></section>
-      <section class="card"><h2>Kalender ${kini.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h2><div class="kal">${sel}</div>
-      <p class="hint">Hijau masuk, merah tidak masuk, kuning pulang 1 jam atau lebih sebelum ${esc(jadwal.pulang)}.</p></section>`;
+      ${stat('Gaji didapat', rp(k.didapat))}${stat(k.pr.tipe === 'freelance' ? 'Upah per jam' : 'Gaji total', rp(k.gaji))}${stat('Bonus bulan ini', rp(k.totalBonus))}
+      ${stat('Jam kerja / sebulan', `${jam(k.kerja)} / ${k.pr.tipe === 'freelance' ? 'bebas' : jam(k.target) + ' jam'}`)}</div>
+      <div class="actions"><button class="btn btn-primary btn-block" data-absen="${r ? 'pulang' : 'masuk'}" ${r?.b ? 'disabled' : ''}>${!r ? 'Absen masuk' : r.b ? 'Absensi hari ini selesai' : 'Absen pulang'}</button></div></section>
+      <section class="card"><h2>Kalender ${new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h2>${k.kalender}
+      <p class="hint">Hijau masuk, merah tidak masuk, kuning pulang cepat, biru ada keterangan.</p></section><div id="ajuan"></div>`;
+    await window.pokiAjukan($('ajuan'), saya);
   }
 
   async function render() {

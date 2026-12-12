@@ -567,6 +567,7 @@ if (typeof document !== 'undefined') {
 
   const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN, K_RETUR, K_SERI, K_JUAL];
   const VIEWS = {
+    surat: ['Owner', 'Kotak Surat'],
     profil: ['Akun', 'Profil'],
     toko: ['Etalase', 'Poki Collections'], mp: ['Admin', 'Marketplace'],
     hitung: ['Management', 'Kalkulator'], rules: ['Management', 'Rules'],

@@ -217,7 +217,7 @@ td .btn+.btn{margin-left:4px}
 .scan-aksi{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 /* ===== Login ===== */
 #login{display:none}
-body.terkunci>*:not(#login){display:none!important}
+body.terkunci>*:not(#login):not(.pop):not(.toast){display:none!important}
 body.terkunci #login{display:grid;place-items:center;min-height:100vh;padding:16px}
 #loginForm{width:min(380px,100%);display:grid;gap:12px;margin:0}
 #loginForm img{justify-self:center;border-radius:16px}
@@ -294,3 +294,12 @@ body.pelanggan #view-profil:not([hidden]){display:block!important}
 .kary{border:2px solid #ffe4cc;border-radius:22px;padding:12px;margin-top:10px;min-width:0}
 .kary-atas{display:flex;gap:10px;align-items:center}.kary small{display:block;color:var(--muted)}
 .kary details{margin-top:8px}
+.bukti{max-width:100%;border-radius:16px}
+
+.kal button{aspect-ratio:1;border:0;border-radius:12px;background:var(--peach);font:inherit;font-weight:800;color:var(--ink);cursor:pointer;padding:0;line-height:1}
+.kal button.kini{outline:3px solid var(--orange)}.kal em{display:block;font-size:.65rem;color:var(--green);min-height:.8em}
+.kal .biru{background:#93c5fd}
+.pop.lebar{width:min(440px,94vw);max-height:85vh;text-align:left}
+.jd-hari,.bonus-baris{display:grid;grid-template-columns:70px 1fr 1fr;gap:6px;align-items:center;margin-bottom:6px}
+.bonus-baris{grid-template-columns:1fr 1fr auto}
+.gembok{position:relative;z-index:2}
