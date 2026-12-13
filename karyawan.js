@@ -11,6 +11,7 @@
   const jm = n => `${Math.floor(n / 60)}j ${Math.round(n % 60)}m`;
   const jam = d => d ? d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-';
   let bulan = new Date().toLocaleDateString('en-CA').slice(0, 7), jadwal, data = [];
+  let stopFg = null, fgLog = [], pinData = []; // fingerprint: langganan log, log hari terpilih, pemetaan PIN
 
   const hariIni = () => new Date().toLocaleDateString('en-CA');
   const tanggal = () => { const [y, m] = bulan.split('-').map(Number); return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${bulan}-${String(i + 1).padStart(2, '0')}`); };
@@ -83,12 +84,46 @@
     document.body.append(d); d.showModal();
   }
 
+  /* Absen fingerprint (Fingerspot): log masuk dari Cloud Function, dibaca Owner secara langsung */
+  const STATUS = { 0: 'Masuk', 1: 'Pulang', 2: 'Istirahat masuk', 3: 'Istirahat keluar' };
+  function fgTampil() {
+    const el = $('fgDaftar');
+    if (!el) { stopFg?.(); stopFg = null; return; }
+    const tgl = $('fgTgl').value, uidDari = p => pinData.find(x => x.pin === p)?.uid;
+    const grup = new Map();
+    for (const l of fgLog) (grup.get(l.pin) || grup.set(l.pin, []).get(l.pin)).push(l);
+    const baris = [...grup].map(([pin, ls]) => {
+      ls.sort((a, b) => a.scan.localeCompare(b.scan));
+      const uid = uidDari(pin) || ls[0].uid, orang = data.find(x => x.id === uid);
+      return { pin, uid, nama: orang?.nama || ls[0].nama || '', ls };
+    }).sort((a, b) => a.ls[0].scan.localeCompare(b.ls[0].scan));
+    const hadir = new Set([...baris.map(r => r.uid), ...data.filter(x => x.hari[tgl]?.hadir).map(x => x.id)]);
+    const belum = data.filter(x => x.aktif !== false && !hadir.has(x.id)).map(x => x.nama);
+    $('fgRingkas').textContent = `Sudah absen ${data.length - belum.length} dari ${data.length} karyawan.${belum.length ? ' Belum: ' + belum.join(', ') + '.' : ''}`;
+    el.innerHTML = baris.length ? `<table><tr><th>Nama</th><th>Jam scan</th></tr>${baris.map(r => `<tr><td>${r.nama ? esc(r.nama) : `PIN ${esc(r.pin)} <span class="tag">belum dipetakan</span>`}</td>
+      <td>${r.ls.map(l => `${esc(l.scan.slice(11, 16))}${STATUS[l.status_scan] ? ` <small>${STATUS[l.status_scan]}</small>` : ''}`).join('<br>')}</td></tr>`).join('')}</table>` : '<p class="notice">Belum ada scan fingerprint pada tanggal ini.</p>';
+  }
+  function fgMulai() {
+    stopFg?.(); stopFg = null; fgLog = [];
+    const tgl = $('fgTgl')?.value;
+    if (!tgl) return;
+    stopFg = db().collection('fingerlog').where('tgl', '==', tgl).onSnapshot(
+      s => { fgLog = s.docs.map(d => d.data()); fgTampil(); },
+      () => { if ($('fgDaftar')) $('fgDaftar').innerHTML = '<p class="status gagal">Log fingerprint gagal dimuat. Publish Rules terbaru.</p>'; });
+  }
+
   window.pokiBos = async (wadah, bawaan) => {
-    const [j, u] = await Promise.all([db().doc('config/jadwal').get(), db().collection('users').where('role', 'in', STAF).get()]);
+    const [j, u, pn] = await Promise.all([db().doc('config/jadwal').get(), db().collection('users').where('role', 'in', STAF).get(),
+      db().collection('fingerPin').get().catch(() => ({ docs: [] }))]);
+    pinData = pn.docs.map(d => ({ pin: d.id, uid: d.data().uid }));
     jadwal = { ...bawaan, ...j.data() };
     data = await Promise.all(u.docs.map(d => ambil(d.id, d.data())));
     const cek = (kelas, nilai, label, on) => `<label class="cb"><input type="checkbox" class="${kelas}" value="${nilai}" ${on ? 'checked' : ''}>${label}</label>`;
     wadah.innerHTML = `<div id="bosBox"><datalist id="jenisBonus"><option>Kerajinan</option><option>Penjualan</option><option>Lembur</option></datalist>
+      <section class="card"><h2>Absen fingerprint</h2>
+        <label>Tanggal <input type="date" id="fgTgl" value="${hariIni()}"></label>
+        <p class="hint" id="fgRingkas"></p><div class="table-wrap" id="fgDaftar"><p class="notice">Memuat…</p></div>
+        <p class="hint">Data masuk otomatis dari mesin Fingerspot. Isi PIN fingerprint tiap karyawan di menu Kelola.</p></section>
       <section class="card"><h2>Jam kerja</h2><div class="grid">
         <label>Jam masuk <input type="time" id="jdMasuk" value="${esc(jadwal.masuk)}"></label>
         <label>Jam pulang <input type="time" id="jdPulang" value="${esc(jadwal.pulang)}"></label></div>
@@ -112,6 +147,7 @@
             <div class="grid"><label>Jam masuk <input type="time" class="kMasuk" value="${k.pr.masuk}"></label><label>Jam pulang <input type="time" class="kPulang" value="${k.pr.pulang}"></label></div>
             <p class="hint">Hari dan jam di atas berlaku untuk "Jadwal sendiri".</p>
             <p class="hint">Akses menu</p><div class="pilihan">${Object.entries(MENU).map(([v, l]) => cek('kMenu', v, l, !k.menu || k.menu.includes(v))).join('')}</div>
+            <label>PIN fingerprint (nomor ID di mesin) <input class="kPin" inputmode="numeric" value="${esc(pinData.find(p => p.uid === k.id)?.pin || '')}"></label>
             <label>Gaji per bulan (Freelance: upah per jam) <input class="kGaji" inputmode="numeric" value="${k.gaji || ''}"></label>
             <p class="hint">Bonus periode ini</p><div class="bonus-daftar">${k.bonus.map(barisBonus).join('')}</div>
             <button type="button" class="btn btn-ghost btn-small" data-aksi="tambahBonus">+ Tambah bonus</button>
@@ -120,6 +156,8 @@
           </details></div>`).join('') || '<p class="notice">Belum ada karyawan terdaftar.</p>'}
       </section></div>`;
     const box = $('bosBox'), ulang = () => window.pokiBos(wadah, bawaan);
+    $('fgTgl').addEventListener('change', fgMulai);
+    fgMulai();
     box.addEventListener('change', e => {
       if (e.target.id === 'bosBulan' && e.target.value) { bulan = e.target.value; ulang(); }
       if (e.target.classList.contains('semua')) box.querySelectorAll('.pilih').forEach(x => { x.checked = e.target.checked; });
@@ -149,6 +187,12 @@
           } else {
             const batch = db().batch(), role = el.querySelector('.kRole').value;
             batch.update(db().doc(`users/${k.id}`), { role, roleLain: nilai('.kLain').filter(r => r !== role), menu: nilai('.kMenu') });
+            const pin = el.querySelector('.kPin').value.replace(/\D/g, ''), lama = pinData.find(p => p.uid === k.id)?.pin || '';
+            if (pin !== lama) {
+              if (pin && pinData.some(p => p.pin === pin && p.uid !== k.id)) { b.disabled = false; return window.poki.toast('PIN itu sudah dipakai karyawan lain.'); }
+              if (lama) batch.delete(db().doc(`fingerPin/${lama}`));
+              if (pin) batch.set(db().doc(`fingerPin/${pin}`), { uid: k.id, nama: k.nama });
+            }
             batch.set(db().doc(`gaji/${k.id}`), { nominal: angka(el.querySelector('.kGaji').value) });
             const item = [...el.querySelectorAll('.bonus-baris')].map(x => ({ ket: x.querySelector('.kKet').value.trim() || 'Bonus', nominal: angka(x.querySelector('.kBonus').value) })).filter(x => x.nominal);
             batch.set(db().doc(`bonus/${k.id}`), { ['b' + bulan]: { item } }, { merge: true });
@@ -193,6 +237,7 @@
     if (izin && v !== 'profil' && !izin.includes(v)) location.hash = izin[0] || 'profil';
   }
   document.addEventListener('poki-masuk', e => {
+    stopFg?.(); stopFg = null;
     const p = e.detail;
     izin = p && STAF.includes(p.role) && Array.isArray(p.menu) ? p.menu : null;
     document.querySelectorAll('.sidebar a[data-view]').forEach(a => { a.style.display = !izin || izin.includes(a.dataset.view) ? '' : 'none'; });
