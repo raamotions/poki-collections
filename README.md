@@ -22,6 +22,8 @@ Di PC, menu berada di bar atas. Di HP, sidebar kanan dibuka lewat tombol **Menu*
 - **Retur → Scan Retur**: catat resi retur dengan kamera (perlu alamat https), scanner USB/Bluetooth, atau ketik manual. Resi ganda ditolak. Data ikut dalam backup.
 - **PO dari screenshot** (di Pembuatan PO): unggah gambar, Submit, lalu PDF bernama `PO-Supplier-YYYYMMDD0001.pdf` tersimpan di Data PDF. PDF tidak ikut backup JSON, jadi simpan file unduhannya.
 - **Admin**: profil usaha (kop PO dan Packing List, PO ditujukan untuk) dan backup/pulihkan data (JSON).
+- **Admin → Penjualan**: selain input manual, ada kotak upload Excel (pilih Shopee, TikTok, atau Lazada, lalu tarik file). Resi yang sudah ada dilewati.
+- **Packing → Scan Barang**: scan langsung tersimpan tanpa dicocokkan. Resi yang ada di Penjualan berwarna hijau, yang belum ada tetap polos.
 - **Packing**: packing list per grup. Dus diberi nomor berurutan, dus terakhir berisi sisa pcs, lengkap dengan volume dan berat produk.
 - **Database Produk**: daftar produk tetap (SKU otomatis `MAINAJGBLN-000001`: 3 angka varian + 3 angka warna, 001 = Random; kategori, supplier, harga, isi dus, dimensi, berat).
 

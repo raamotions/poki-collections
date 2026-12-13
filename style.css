@@ -303,3 +303,12 @@ body.pelanggan #view-profil:not([hidden]){display:block!important}
 .jd-hari,.bonus-baris{display:grid;grid-template-columns:70px 1fr 1fr;gap:6px;align-items:center;margin-bottom:6px}
 .bonus-baris{grid-template-columns:1fr 1fr auto}
 .gembok{position:relative;z-index:2}
+/* ===== Upload Excel & hasil scan ===== */
+.plat-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.plat[aria-pressed="true"]{background:var(--orange-dark);color:#fff}
+.dropzone{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:28px 16px;border:2.5px dashed var(--orange);border-radius:20px;background:#fffaf4;color:var(--orange-dark);cursor:pointer}
+.dropzone:hover,.dropzone.isi{background:var(--peach);border-style:solid}
+.drop-ikon{font-size:2rem}
+.dropzone small{color:var(--muted)}
+.scan-polos{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.sb-baris{display:flex;justify-content:space-between;align-items:center;gap:8px}

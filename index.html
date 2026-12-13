@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body class="terkunci">
   <div id="login">
@@ -263,11 +263,27 @@
       <!-- ================= PENJUALAN ================= -->
       <div id="view-jual" class="view" hidden>
         <section class="card">
+          <h2>Upload data penjualan (Excel)</h2>
+          <p class="hint">Pilih asal data dulu, lalu tarik file Excel ke kotak di bawah (atau ketuk kotaknya untuk memilih file).</p>
+          <div class="plat-row" role="group" aria-label="Asal data">
+            <button type="button" class="btn btn-ghost plat" data-up="shopee" aria-pressed="false">Shopee</button>
+            <button type="button" class="btn btn-ghost plat" data-up="tiktok" aria-pressed="false">TikTok</button>
+            <button type="button" class="btn btn-ghost plat" data-up="lazada" aria-pressed="false">Lazada</button>
+          </div>
+          <div id="upDrop" class="dropzone" tabindex="0" role="button" aria-label="Upload file Excel">
+            <span class="drop-ikon" aria-hidden="true">📄</span>
+            <b>Tarik file Excel ke sini</b>
+            <small>.xlsx, .xls, atau .csv · maksimal 10 MB</small>
+          </div>
+          <input type="file" id="upFile" accept=".xlsx,.xls,.csv" hidden>
+          <p id="upPesan" class="notice" role="status"></p>
+        </section>
+        <section class="card">
           <h2 id="jlJudul">Tambah penjualan</h2>
           <div class="grid">
             <label class="wide">Nomor resi <input id="jlResi" autocomplete="off" autocapitalize="characters"></label>
             <label>Tanggal <input id="jlTanggal" type="date"></label>
-            <label>Asal <select id="jlAsal"><option>TikTok</option><option>Shopee</option><option>Jual Langsung</option></select></label>
+            <label>Asal <select id="jlAsal"><option>TikTok</option><option>Shopee</option><option>Lazada</option><option>Jual Langsung</option></select></label>
             <label class="wide">Nama pembeli <input id="jlPembeli"></label>
             <label class="wide">Produk (dari Database Produk) <select id="jlProduk"></select></label>
             <label>Jumlah <input id="jlQty" inputmode="numeric" value="1"></label>
@@ -294,22 +310,18 @@
         <section class="card">
           <h2>Scan Barang</h2>
           <label class="rt-resi">Nomor resi
-            <span class="row"><input id="sbResi" placeholder="Scan atau ketik, lalu Enter" autocomplete="off" autocapitalize="characters" enterkeyhint="done"><button type="button" id="btnSbCek" class="btn btn-primary">Cek</button></span>
+            <span class="row"><input id="sbResi" placeholder="Scan atau ketik, lalu Enter" autocomplete="off" autocapitalize="characters" enterkeyhint="done"><button type="button" id="btnSbCek" class="btn btn-primary">Simpan</button></span>
           </label>
           <button type="button" id="btnSbKamera" class="scan-kotak"><span class="scan-ikon" aria-hidden="true"><svg viewBox="0 0 64 64" width="64" height="64"><rect x="20" y="10" width="24" height="14" rx="6" fill="#fbbf24"/><rect x="6" y="17" width="52" height="39" rx="15" fill="#f97316"/><circle cx="32" cy="37" r="13" fill="#fff"/><g fill="#c2410c"><ellipse cx="32" cy="41" rx="5" ry="4"/><circle cx="25.5" cy="36" r="2.2"/><circle cx="29.5" cy="31.5" r="2.2"/><circle cx="34.5" cy="31.5" r="2.2"/><circle cx="38.5" cy="36" r="2.2"/></g><circle cx="49" cy="26" r="3" fill="#fff"/></svg></span><span>Ketuk untuk scan</span></button>
           <div id="sbKamera" class="kamera" hidden></div>
           <div id="sbKameraAksi" class="scan-aksi" hidden><button type="button" class="btn btn-danger" data-aksi="tutup">Tutup kamera</button><button type="button" class="btn btn-ghost" data-aksi="lampu" aria-pressed="false">Nyalakan lampu</button></div>
         </section>
         <section class="card">
-          <h2>Sudah dipacking <span id="sbJumlah" class="tag"></span></h2>
+          <h2>Hasil scan <span id="sbJumlah" class="tag"></span></h2>
+          <p class="hint">Resi langsung tersimpan saat discan. Setelah data penjualan di-upload, resi yang cocok berwarna hijau; yang belum cocok tetap polos.</p>
           <div id="sbDaftar"></div>
         </section>
       </div>
-      <dialog id="sbDialog" class="dialog" tabindex="-1">
-        <h2 id="sbDlgJudul"></h2>
-        <div id="sbDlgIsi"></div>
-        <div class="actions"><button type="button" id="btnSbOk" class="btn btn-primary">OK</button><button type="button" id="btnSbTutup" class="btn btn-ghost">Batal</button></div>
-      </dialog>
 
       <!-- ================= PACKING ================= -->
       <div id="view-packing" class="view" hidden>
@@ -483,12 +495,12 @@
     </fieldset>
   </template>
 
-  <script src="script.js?v=18"></script>
-  <script src="firebase-config.js?v=18"></script>
-  <script src="auth.js?v=18"></script>
-  <script src="toko.js?v=18"></script>
-  <script src="surat.js?v=18"></script>
-  <script src="karyawan.js?v=18"></script>
-  <script src="profil.js?v=18"></script>
+  <script src="script.js?v=19"></script>
+  <script src="firebase-config.js?v=19"></script>
+  <script src="auth.js?v=19"></script>
+  <script src="toko.js?v=19"></script>
+  <script src="surat.js?v=19"></script>
+  <script src="karyawan.js?v=19"></script>
+  <script src="profil.js?v=19"></script>
 </body>
 </html>
