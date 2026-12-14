@@ -162,7 +162,7 @@
   }
 
   // PDF -> baris sel: kelompokkan teks per baris (posisi y), lalu pisahkan kolom dari celah antar teks (posisi x)
-  async function barisPdf(buf) {
+  async function barisPdf(buf, adaJudul) {
     await muatPdf();
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
     const hasil = [];
@@ -194,7 +194,8 @@
     }
     // Sel kosong tidak muncul di PDF, jadi tempatkan tiap teks ke kolom judul yang posisinya paling dekat di kirinya
     const norm = c => c.s.toLowerCase();
-    const h = hasil.findIndex(r => r.length > 1 && r.every(c => c.x >= 0) && r.some(c => KOLOM.harga.includes(norm(c))) && r.some(c => KOLOM.nama.includes(norm(c)) || KOLOM.sku.includes(norm(c))));
+    const h = hasil.findIndex(r => r.length > 1 && r.every(c => c.x >= 0) && (adaJudul ? adaJudul(r.map(norm))
+      : r.some(c => KOLOM.harga.includes(norm(c))) && r.some(c => KOLOM.nama.includes(norm(c)) || KOLOM.sku.includes(norm(c)))));
     if (h < 0) return hasil.map(r => r.map(c => c.s));
     const mulai = hasil[h].map(c => c.x);
     return hasil.map((r, i) => {
@@ -208,6 +209,8 @@
       return baris;
     });
   }
+
+  window.pokiBerkas = { barisExcel, barisPdf }; // dipakai juga oleh upload massal Database Produk
 
   function petakan(baris) {
     const norm = v => String(v ?? '').trim().toLowerCase();

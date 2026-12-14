@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=24">
 </head>
 <body class="terkunci">
   <div id="login">
@@ -40,7 +40,7 @@
       <div class="hero-actions">
         <a href="#profil" id="btnProfil" class="chip" hidden><span class="avatar"></span><span><b></b><small></small></span></a>
         <button type="button" id="btnInstall" class="btn btn-light" hidden>Pasang aplikasi</button>
-        <button type="button" id="btnMenu" class="btn btn-light menu-toggle" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
+        <button type="button" id="btnMenu" class="btn btn-light menu-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="Buka menu"><span aria-hidden="true">☰</span> <span id="btnMenuNama">Menu</span></button>
       </div>
     </div>
   </header>
@@ -349,17 +349,6 @@
           </table></div>
           <div class="actions"><button type="button" id="pfSemua" class="btn btn-primary" hidden>Tandai semua dikirim</button></div>
         </section>
-        <section class="card">
-          <h2>Packing dus per grup barang</h2>
-          <label>Grup barang (Data Barang)
-            <select id="pkGrup"></select>
-          </label>
-          <div id="pkHasil"></div>
-          <div class="actions" id="pkAksi" hidden>
-            <button type="button" id="btnPkCetak" class="btn btn-primary">Cetak / simpan PDF</button>
-            <button type="button" id="btnPkCsv" class="btn btn-ghost">Unduh Excel (CSV)</button>
-          </div>
-        </section>
       </div>
 
       <!-- ================= DATABASE PRODUK ================= -->
@@ -397,6 +386,25 @@
           <div class="actions">
             <button type="button" id="btnDbSimpan" class="btn btn-primary">Simpan produk</button>
             <button type="button" id="btnDbBatal" class="btn btn-ghost" hidden>Batal edit</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Upload data massal</h2>
+          <div id="dbDrop" class="dropzone" tabindex="0" role="button" aria-label="Tarik file Excel atau PDF ke sini, atau klik untuk memilih">
+            <span class="drop-ikon" aria-hidden="true">📄</span>
+            <b>Tarik file Excel atau PDF ke sini</b>
+            <small>.xlsx, .xls, .csv, atau .pdf · maksimal 10 MB</small>
+          </div>
+          <input id="dbFileMassal" type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf" multiple hidden>
+          <p class="hint">Judul kolom yang dikenali: <b>SKU</b>, <b>Nama Produk</b>, <b>Varian</b>, <b>Warna</b>, <b>Kategori</b>, <b>Supplier</b>, <b>Mata Uang</b>, <b>Harga</b>, <b>Isi per Dus</b>, <b>Berat</b>, <b>Panjang</b>, <b>Lebar</b>, <b>Tinggi</b>. Hanya Nama Produk yang wajib. SKU yang diisi dipakai apa adanya (SKU yang sudah ada diperbarui). SKU yang kosong dibuat otomatis dari nama, varian, dan warna. PDF harus berupa tabel bertulisan, bukan hasil scan.</p>
+          <p id="dbMassalPesan" class="notice" role="status"></p>
+          <div id="dbMassal" hidden>
+            <div class="table-wrap"><table>
+              <thead><tr><th class="kiri">Simpan</th><th class="kiri">SKU</th><th class="kiri">Nama · varian · warna</th><th class="kiri">Kategori</th><th class="kiri">Supplier</th><th class="kanan">Harga</th><th class="kanan">Isi/dus</th><th class="kanan">Berat</th><th class="kanan">Dimensi</th><th class="kiri">Status</th></tr></thead>
+              <tbody id="dbMassalBody"></tbody>
+            </table></div>
+            <div class="actions"><button type="button" id="dbMassalSimpan" class="btn btn-primary">Simpan produk terpilih</button><button type="button" id="dbMassalBatal" class="btn btn-ghost">Batal</button></div>
           </div>
         </section>
 
@@ -549,13 +557,13 @@
   </dialog>
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/JsBarcode.min.js"></script>
-  <script src="script.js?v=23"></script>
-  <script src="firebase-config.js?v=23"></script>
-  <script src="auth.js?v=23"></script>
-  <script src="sinkron.js?v=23"></script>
-  <script src="toko.js?v=23"></script>
-  <script src="surat.js?v=23"></script>
-  <script src="karyawan.js?v=23"></script>
-  <script src="profil.js?v=23"></script>
+  <script src="script.js?v=24"></script>
+  <script src="firebase-config.js?v=24"></script>
+  <script src="auth.js?v=24"></script>
+  <script src="sinkron.js?v=24"></script>
+  <script src="toko.js?v=24"></script>
+  <script src="surat.js?v=24"></script>
+  <script src="karyawan.js?v=24"></script>
+  <script src="profil.js?v=24"></script>
 </body>
 </html>

@@ -408,3 +408,6 @@ a.btn{text-decoration:none}
 @media (max-width:480px){.fd{padding:0 10px;font-size:.84rem}.fd-s{font-size:.78rem}.kode-bc{width:120px}}
 @media print{.label-grid{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:480px){.fd{flex:1 1 calc(50% - 6px);justify-content:center}}
+#btnMenuNama{display:inline-block;max-width:44vw;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+#dbDrop{margin:0 0 10px}
+#dbMassal tr.salah td{color:var(--red);background:#fef2f2}

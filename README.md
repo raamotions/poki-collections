@@ -33,7 +33,9 @@ Di PC, menu berada di bar atas. Di HP, sidebar kanan dibuka lewat tombol **Menu*
 - **Packing → Scan Barang**: scan langsung tersimpan tanpa dicocokkan. Resi yang ada di Penjualan berwarna hijau, yang belum ada tetap polos.
 - **Packing**: packing list per grup. Dus diberi nomor berurutan, dus terakhir berisi sisa pcs, lengkap dengan volume dan berat produk.
 - **Admin → Marketplace**: tambah produk etalase dengan SKU. Ketik nama atau SKU, saran muncul dari Database Produk. Untuk banyak produk sekaligus, tarik file Excel (.xlsx/.xls/.csv) atau PDF tabel ke kotak Tambah massal, periksa pratinjau, lalu simpan. SKU yang sama diperbarui, bukan digandakan.
-- **Packing → Packing List**: folder TikTok, Shopee, Lazada, Reseller; tiap folder berisi Diproses (belum discan), Di Kurir (sudah discan di Scan Barang), Dikirim (tombol Dikirim), dan Retur (masuk ke menu Retur). Tarik file Excel pesanan ke kotak di folder untuk mengisi Diproses. Packing dus per grup barang tetap ada di kartu di bawahnya.
+- **Packing → Packing List**: folder TikTok, Shopee, Lazada, Reseller; tiap folder berisi Diproses (belum discan), Di Kurir (sudah discan di Scan Barang), Dikirim (tombol Dikirim), dan Retur (masuk ke menu Retur). Tarik file Excel pesanan ke kotak di folder untuk mengisi Diproses.
+- **Database Produk → Upload data massal**: tarik file Excel atau PDF berisi SKU, Nama Produk, Varian, Warna, Kategori, Supplier, Mata Uang, Harga, Isi per Dus, Berat, Panjang, Lebar, Tinggi. SKU yang diisi dipakai apa adanya (SKU yang sudah ada diperbarui), SKU yang kosong dibuat otomatis dari nama, varian, dan warna. Ada pratinjau sebelum disimpan.
+- Tombol **Menu** di HP menampilkan nama halaman yang sedang dibuka.
 - **Database Produk** juga membuat Barcode (Code 128, lebar sama) dan QR dari tiap SKU, plus cetak label (satu produk atau semua).
 - **Database Produk**: daftar produk tetap (SKU otomatis `MAINAJGBLN-000001`: 3 angka varian + 3 angka warna, 001 = Random; kategori, supplier, harga, isi dus, dimensi, berat).
 

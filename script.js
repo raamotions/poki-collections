@@ -416,7 +416,6 @@ if (typeof document !== 'undefined') {
         </table></div>
         <div class="actions">
           <button type="button" class="btn btn-primary btn-small" data-po="${g.id}">Buat PO</button>
-          <button type="button" class="btn btn-ghost btn-small" data-pack="${g.id}">Packing</button>
           <button type="button" class="btn btn-danger btn-small" data-hapus="${g.id}">Hapus grup</button>
         </div>
       </details>`;
@@ -546,7 +545,6 @@ if (typeof document !== 'undefined') {
       perbarui();
     } else if (t.closest('#view-po')) poInput(t);
     else if (t.closest('#view-db')) dbInput(t);
-    else if (t.closest('#view-packing')) { if (t.id === 'pkGrup') pkRender(); }
     else if (t.closest('#view-admin')) adInput(t);
   });
 
@@ -555,7 +553,6 @@ if (typeof document !== 'undefined') {
     const d = e.target.closest('button')?.dataset;
     if (!d) return;
     if (d.po) { poReset(); poSegarkan(); $('poGrup').value = d.po; poIsiDariGrup(d.po); pergi('po'); }
-    else if (d.pack) { pkSegarkan(); $('pkGrup').value = d.pack; pkRender(); pergi('packing'); }
     else if (d.hapus && await popTanya('Hapus grup ini?')) {
       grup = grup.filter(g => String(g.id) !== d.hapus);
       tulis(K_DATA, grup);
@@ -599,6 +596,7 @@ if (typeof document !== 'undefined') {
       if (a.dataset.view === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     $('crumb').textContent = VIEWS[v].join(' › ');
+    $('btnMenuNama').textContent = VIEWS[v][VIEWS[v].length - 1]; // tombol menu menampilkan halaman aktif
     // HP: submenu halaman aktif tetap terbuka. PC: dropdown ditutup.
     for (const [btn, id, judul] of SUBMENU) {
       const aktif = VIEWS[v][0] === judul;
@@ -607,7 +605,7 @@ if (typeof document !== 'undefined') {
       else if (aktif) subTampil(btn, id, true);
     }
     kameraStop();
-    ({ hitung: perbarui, data: renderData, po: () => { poSegarkan(); ssSegarkan(); }, packing: () => { pkSegarkan(); pfRender(); }, db: dbSegarkan, admin: adSegarkan, scan: rtRender, jual: jlSegarkan, pkscan: sbRender })[v]?.();
+    ({ hitung: perbarui, data: renderData, po: () => { poSegarkan(); ssSegarkan(); }, packing: pfRender, db: dbSegarkan, admin: adSegarkan, scan: rtRender, jual: jlSegarkan, pkscan: sbRender })[v]?.();
     menuTampil(false);
     window.scrollTo(0, 0);
   }
@@ -715,10 +713,10 @@ if (typeof document !== 'undefined') {
     }).join('');
   }
 
-  function dbSkuBaru(nama, varian, warna) {
+  function dbSkuBaru(nama, varian, warna, sumber = db) {
     const dasar = skuDasar(nama);
     if (!dasar) return '';
-    const lain = db.filter(x => x.id !== dbEdit).map(x => ({ x, m: String(x.sku).toUpperCase().match(POLA_SKU) })).filter(o => o.m);
+    const lain = sumber.filter(x => x.id !== dbEdit).map(x => ({ x, m: String(x.sku).toUpperCase().match(POLA_SKU) })).filter(o => o.m);
     const sedasar = lain.filter(o => o.m[1] === dasar);
     let c = 1;
     if (kecil(warna) && kecil(warna) !== 'random') {
@@ -883,6 +881,152 @@ if (typeof document !== 'undefined') {
   });
 
   function dbSegarkan() { isiDbSel(); dbRender(); }
+
+  /* ---------- Upload massal (Excel / PDF) ---------- */
+  const KOLOM_DB = {
+    sku: ['sku', 'kode', 'kode produk', 'kode barang', 'seller sku', 'nomor sku', 'no sku'],
+    nama: ['nama produk', 'nama', 'produk', 'nama barang', 'product name', 'item name', 'barang'],
+    varian: ['varian', 'variant', 'variasi', 'ukuran'],
+    warna: ['warna', 'color', 'colour'],
+    kategori: ['kategori', 'category', 'jenis'],
+    supplier: ['supplier', 'pemasok', 'toko'],
+    mata: ['mata uang', 'currency', 'matauang'],
+    harga: ['harga', 'harga beli', 'harga modal', 'price', 'harga (rp)', 'harga (¥)', 'harga satuan'],
+    isi: ['isi per dus', 'isi/dus', 'isi dus', 'isi', 'pcs per dus', 'qty per carton', 'isi per karton'],
+    berat: ['berat', 'berat per pcs', 'berat (kg)', 'berat/pcs', 'weight'],
+    p: ['panjang', 'panjang (cm)', 'p', 'length'],
+    l: ['lebar', 'lebar (cm)', 'l', 'width'],
+    t: ['tinggi', 'tinggi (cm)', 't', 'height']
+  };
+  let dbMassal = [];
+  const dbMassalPesan = (t, jenis = '') => { $('dbMassalPesan').textContent = t; $('dbMassalPesan').className = 'notice ' + jenis; };
+  const namaProduk = x => [x.nama, x.varian, x.warna && x.warna !== 'Random' ? x.warna : ''].filter(Boolean).join(' · ');
+
+  function dbPetakan(baris) {
+    const norm = v => String(v ?? '').trim().toLowerCase();
+    const cari = (judul, k) => judul.findIndex(j => KOLOM_DB[k].includes(j));
+    const h = baris.slice(0, 20).findIndex(r => { const j = r.map(norm); return cari(j, 'nama') >= 0 && Object.keys(KOLOM_DB).some(k => k !== 'nama' && cari(j, k) >= 0); });
+    if (h < 0) throw new Error('Judul kolom tidak ditemukan. Baris judul minimal berisi Nama Produk dan satu kolom lain (mis. SKU atau Harga).');
+    const judul = baris[h].map(norm), c = Object.fromEntries(Object.keys(KOLOM_DB).map(k => [k, cari(judul, k)]));
+    const teks = (r, k) => c[k] >= 0 ? String(r[c[k]] ?? '').trim() : '';
+    const num_ = (r, k) => { const t = teks(r, k); return t === '' ? 0 : angka(t); };
+    const rows = [];
+    for (const r of baris.slice(h + 1)) {
+      if (!r.some(x => String(x ?? '').trim())) continue;
+      const mata = /cny|yuan|rmb|¥/i.test(teks(r, 'mata')) || /¥/.test(teks(r, 'harga')) ? 'CNY' : 'IDR';
+      const x = { sku: teks(r, 'sku').toUpperCase(), nama: teks(r, 'nama'), varian: teks(r, 'varian'), warna: teks(r, 'warna') || 'Random', kategori: teks(r, 'kategori'), supplier: teks(r, 'supplier'), mata,
+        harga: num_(r, 'harga'), isi: num_(r, 'isi'), berat: num_(r, 'berat'), p: num_(r, 'p'), l: num_(r, 'l'), t: num_(r, 't'), salah: '', pakai: true };
+      x.salah = !x.nama && !x.sku ? 'Nama kosong'
+        : ['harga', 'isi', 'berat', 'p', 'l', 't'].some(k => !(x[k] >= 0)) ? 'Ada angka yang salah'
+        : !Number.isInteger(x.isi) ? 'Isi per dus harus bilangan bulat' : '';
+      if (x.salah) x.pakai = false;
+      rows.push(x);
+    }
+    return rows;
+  }
+
+  // Tentukan SKU tiap baris: yang diisi dipakai, yang kosong dibuat otomatis dari nama + varian + warna
+  function dbSiapkan() {
+    const kerja = db.map(x => ({ ...x })), ada = new Map(kerja.map(x => [String(x.sku).toLowerCase(), x]));
+    const dipakai = new Set();
+    const aktif = dbMassal.filter(m => !m.salah);
+    aktif.forEach(m => { m.status = ''; m.cocok = null; m.otomatis = false; });
+    // 1) SKU yang diisi
+    for (const m of aktif.filter(m => m.sku)) {
+      const key = m.sku.toLowerCase(), lama = ada.get(key);
+      if (dipakai.has(key)) { m.salah = 'SKU dobel di file'; m.pakai = false; continue; }
+      if (!lama && !m.nama) { m.salah = 'Nama kosong'; m.pakai = false; continue; }
+      dipakai.add(key); m.cocok = lama || null;
+      if (!lama) { const o = { id: '_', sku: m.sku, nama: m.nama, varian: m.varian, warna: m.warna }; kerja.push(o); ada.set(key, o); }
+    }
+    // 2) SKU kosong: produk yang sama (nama, varian, warna) memakai SKU yang sudah ada, selain itu buat baru
+    for (const m of aktif.filter(m => !m.sku && !m.salah)) {
+      const sama = kerja.find(x => kecil(x.nama) === kecil(m.nama) && kecil(x.varian) === kecil(m.varian) && kecil(x.warna || 'Random') === kecil(m.warna));
+      if (sama && dipakai.has(String(sama.sku).toLowerCase())) { m.salah = 'Produk sama sudah ada di file'; m.pakai = false; continue; }
+      if (sama) { m.sku = sama.sku; m.cocok = db.find(x => x.sku === sama.sku) || null; dipakai.add(String(sama.sku).toLowerCase()); m.otomatis = !m.cocok; continue; }
+      m.sku = dbSkuBaru(m.nama, m.varian, m.warna, kerja);
+      m.otomatis = true;
+      if (!m.sku) { m.salah = 'SKU tidak bisa dibuat dari nama ini'; m.pakai = false; continue; }
+      dipakai.add(m.sku.toLowerCase());
+      kerja.push({ id: '_', sku: m.sku, nama: m.nama, varian: m.varian, warna: m.warna });
+    }
+    aktif.forEach(m => { if (!m.salah) m.status = m.cocok ? 'Perbarui produk yang ada' : m.otomatis ? 'Baru · SKU dibuat otomatis' : 'Baru'; });
+  }
+
+  function dbMassalRender() {
+    $('dbMassal').hidden = !dbMassal.length;
+    $('dbMassalBody').innerHTML = dbMassal.map((m, i) => `<tr${m.salah ? ' class="salah"' : ''}>
+      <td class="kiri"><input type="checkbox" data-m="${i}"${m.pakai ? ' checked' : ''}${m.salah ? ' disabled' : ''} aria-label="Simpan ${esc(m.nama)}"></td>
+      <td class="kiri">${m.sku ? esc(m.sku) : '–'}</td><td class="kiri">${esc(namaProduk(m) || '–')}</td><td class="kiri">${esc(m.kategori || '–')}</td><td class="kiri">${esc(m.supplier || '–')}</td>
+      <td class="kanan">${m.harga > 0 ? uangMata(m.harga, m.mata) : '–'}</td><td class="kanan">${m.isi > 0 ? num(m.isi) : '–'}</td><td class="kanan">${m.berat > 0 ? num(m.berat, 3) : '–'}</td>
+      <td class="kanan">${m.p > 0 && m.l > 0 && m.t > 0 ? `${num(m.p, 2)}×${num(m.l, 2)}×${num(m.t, 2)}` : '–'}</td>
+      <td class="kiri">${esc(m.salah || m.status || '')}</td></tr>`).join('');
+    const n = dbMassal.filter(m => m.pakai && !m.salah).length;
+    $('dbMassalSimpan').textContent = `Simpan ${n} produk terpilih`;
+    $('dbMassalSimpan').disabled = !n;
+  }
+
+  async function dbBacaFile(files) {
+    const B = window.pokiBerkas;
+    if (!B) return dbMassalPesan('Fitur upload belum siap, muat ulang halaman.', 'error');
+    const baru = [];
+    for (const f of files) {
+      const pdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+      if (!pdf && !/\.(xlsx|xls|csv)$/i.test(f.name)) { dbMassalPesan(`"${f.name}" dilewati: pakai .xlsx, .xls, .csv, atau .pdf.`, 'error'); continue; }
+      if (f.size > 10e6) { dbMassalPesan(`"${f.name}" terlalu besar (maksimal 10 MB).`, 'error'); continue; }
+      try {
+        dbMassalPesan(`Membaca ${f.name}…`);
+        const buf = await f.arrayBuffer();
+        const judul = j => j.some(t => KOLOM_DB.nama.includes(t)) && j.some(t => Object.keys(KOLOM_DB).some(k => k !== 'nama' && KOLOM_DB[k].includes(t)));
+        baru.push(...dbPetakan(pdf ? await B.barisPdf(buf, judul) : await B.barisExcel(buf)));
+      } catch (err) { return dbMassalPesan(`${f.name}: ${err.message || 'gagal dibaca.'}`, 'error'); }
+    }
+    if (!baru.length) return dbMassalPesan('Tidak ada baris produk yang terbaca.', 'error');
+    dbMassal = [...dbMassal, ...baru];
+    dbSiapkan(); dbMassalRender();
+    const salah = dbMassal.filter(m => m.salah).length, auto = dbMassal.filter(m => m.otomatis && !m.salah).length;
+    dbMassalPesan(`${baru.length} baris terbaca${auto ? `, ${auto} SKU dibuat otomatis` : ''}${salah ? `, ${salah} bermasalah (tidak ikut disimpan)` : ''}. Periksa tabel lalu tekan Simpan.`, 'sukses');
+  }
+
+  function dbMassalSimpan() {
+    const pilih = dbMassal.filter(m => m.pakai && !m.salah);
+    if (!pilih.length) return;
+    let baru = 0, ubah = 0;
+    const lamaDb = db, lamaKat = [...kategori];
+    const salinan = db.map(x => ({ ...x }));
+    for (const m of pilih) {
+      const lama = m.cocok && salinan.find(x => x.id === m.cocok.id);
+      const kat = m.kategori || lama?.kategori || kategori[0];
+      if (!kategori.some(k => k.toLowerCase() === kat.toLowerCase())) kategori.push(kat);
+      const rec = { nama: m.nama, varian: m.varian, warna: m.warna, kategori: kategori.find(k => k.toLowerCase() === kat.toLowerCase()), supplier: m.supplier, mata: m.mata, harga: m.harga, isi: m.isi, berat: m.berat, p: m.p, l: m.l, t: m.t };
+      if (lama) {
+        for (const [k, v] of Object.entries(rec)) if (v !== '' && v !== 0 && !(k === 'warna' && v === 'Random' && lama.warna)) lama[k] = v;
+        ubah++;
+      } else { salinan.unshift({ id: idBaru(), sku: m.sku, ...rec }); baru++; }
+    }
+    db = salinan;
+    if (!tulis(K_DB, db) || !tulis(K_KAT, kategori)) {
+      db = lamaDb; kategori.length = 0; kategori.push(...lamaKat);
+      return dbMassalPesan('Gagal menyimpan: penyimpanan browser penuh atau diblokir.', 'error');
+    }
+    document.querySelectorAll('select[data-k="kategori"], #dbKategori').forEach(s => isiKategori(s, s.value));
+    dbMassal = []; dbMassalRender(); dbSegarkan();
+    dbMassalPesan(`Selesai: ${baru} produk baru, ${ubah} diperbarui.`, 'sukses');
+    toast('Produk massal tersimpan.');
+  }
+
+  const dbDrop = $('dbDrop');
+  dbDrop.addEventListener('click', () => $('dbFileMassal').click());
+  dbDrop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('dbFileMassal').click(); } });
+  for (const n of ['dragenter', 'dragover']) dbDrop.addEventListener(n, e => { e.preventDefault(); dbDrop.classList.add('isi'); });
+  for (const n of ['dragleave', 'drop']) dbDrop.addEventListener(n, e => { e.preventDefault(); dbDrop.classList.remove('isi'); });
+  dbDrop.addEventListener('drop', e => dbBacaFile([...e.dataTransfer.files]));
+  $('dbFileMassal').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; dbBacaFile(f); });
+  $('dbMassalBody').addEventListener('change', e => { const i = e.target.dataset.m; if (i !== undefined) { dbMassal[i].pakai = e.target.checked; dbMassalRender(); } });
+  $('dbMassalSimpan').addEventListener('click', dbMassalSimpan);
+  $('dbMassalBatal').addEventListener('click', () => { dbMassal = []; dbMassalRender(); dbMassalPesan(''); });
+
+
 
   function dbInput(t) {
     if (t.id !== 'dbCari') $('dbPesan').textContent = '';
@@ -1131,86 +1275,6 @@ if (typeof document !== 'undefined') {
       poSegarkan();
     }
   });
-
-  /* ================= Packing ================= */
-
-  function pkHitung(g) {
-    let no = 1;
-    const tot = { dus: 0, pcs: 0, cbm: 0, kg: 0 };
-    const baris = g.rows.map(r => {
-      if (!(r.isi > 0 && r.p > 0 && r.l > 0 && r.t > 0 && r.qty > 0)) return { r, lama: true };
-      const penuh = Math.floor(r.qty / r.isi), sisa = r.qty - penuh * r.isi;
-      const cbmDus = r.p * r.l * r.t / 1e6, kgPcs = r.berat > 0 ? r.berat : 0;
-      const segmen = [];
-      const seg = (dus, pcs) => { segmen.push({ dari: no, sampai: no + dus - 1, pcs, dus, total: dus * pcs, cbm: dus * cbmDus, kg: dus * pcs * kgPcs }); no += dus; };
-      if (penuh) seg(penuh, r.isi);
-      if (sisa) seg(1, sisa);
-      const jml = k => segmen.reduce((a, s) => a + s[k], 0);
-      const b = { r, segmen, dus: jml('dus'), pcs: jml('total'), cbm: jml('cbm'), kg: jml('kg') };
-      ['dus', 'pcs', 'cbm', 'kg'].forEach(k => tot[k] += b[k]);
-      return b;
-    });
-    return { g, baris, tot };
-  }
-
-  function pkTabel(h) {
-    const isi = h.baris.flatMap(b => b.lama
-      ? [`<tr><td colspan="6" class="kiri">${esc(b.r.nama)}: ukuran dan isi dus tidak tersimpan (grup versi lama). Hitung ulang di Kalkulator lalu simpan lagi.</td></tr>`]
-      : b.segmen.map(s => `<tr><td class="kiri">${s.dari === s.sampai ? s.dari : s.dari + '–' + s.sampai}</td><td class="kiri">${esc(b.r.nama)}</td><td class="kiri">${esc(b.r.kategori)}</td>
-        <td class="kanan">${num(s.pcs)}</td><td class="kanan">${num(s.dus)}</td><td class="kanan">${num(s.total)}</td></tr>`)).join('');
-    const ringkas = h.baris.filter(b => !b.lama).map(b => `<tr><td class="kiri">${esc(b.r.nama)}</td>
-      <td class="kanan">${num(b.r.p, 2)} × ${num(b.r.l, 2)} × ${num(b.r.t, 2)}</td><td class="kanan">${num(b.dus)}</td>
-      <td class="kanan">${num(b.cbm, 4)}</td><td class="kanan">${num(b.kg, 2)}</td></tr>`).join('');
-    return `<h3 class="rh">Isi dus</h3>
-      <div class="table-wrap"><table>
-        <thead><tr><th class="kiri">No. dus</th><th class="kiri">Barang</th><th class="kiri">Kategori</th><th class="kanan">Isi per dus (pcs)</th><th class="kanan">Jumlah dus</th><th class="kanan">Total pcs</th></tr></thead>
-        <tbody>${isi}</tbody>
-        <tfoot><tr><td colspan="4" class="kanan"><b>Total</b></td><td class="kanan"><b>${num(h.tot.dus)}</b></td><td class="kanan"><b>${num(h.tot.pcs)}</b></td></tr></tfoot>
-      </table></div>
-      <h3 class="rh">Volume &amp; berat</h3>
-      <div class="table-wrap"><table>
-        <thead><tr><th class="kiri">Barang</th><th class="kanan">Dimensi dus (cm)</th><th class="kanan">Jumlah dus</th><th class="kanan">Volume (m³)</th><th class="kanan">Berat produk (kg)</th></tr></thead>
-        <tbody>${ringkas || '<tr><td colspan="5" class="kiri">–</td></tr>'}</tbody>
-        <tfoot><tr><td colspan="2" class="kanan"><b>Total</b></td><td class="kanan"><b>${num(h.tot.dus)}</b></td><td class="kanan"><b>${num(h.tot.cbm, 4)}</b></td><td class="kanan"><b>${num(h.tot.kg, 2)}</b></td></tr></tfoot>
-      </table></div>`;
-  }
-
-  const pkAktif = () => { const g = grup.find(x => String(x.id) === $('pkGrup').value); return g ? pkHitung(g) : null; };
-
-  function pkRender() {
-    const h = pkAktif();
-    $('pkAksi').hidden = !h;
-    $('pkHasil').innerHTML = !h ? '<p class="notice">Belum ada data. Simpan hitungan dari Kalkulator ke Data Barang dulu.</p>' : `
-      <div class="stats">
-        <div class="stat">Total dus<b>${num(h.tot.dus)} dus</b></div>
-        <div class="stat">Total volume<b>${num(h.tot.cbm, 3)} m³</b></div>
-        <div class="stat">Berat produk<b>${num(h.tot.kg, 1)} kg</b></div>
-      </div>${pkTabel(h)}
-      <p class="hint">Dus terakhir tiap barang berisi sisa pcs bila jumlah pesan tidak habis dibagi isi dus. Berat belum termasuk berat dus dan kemasan.</p>`;
-  }
-
-  function pkSegarkan() {
-    const sel = $('pkGrup'), lama = sel.value;
-    sel.innerHTML = grup.length ? grup.map(g => `<option value="${esc(g.id)}">${esc(g.nama)} · ${esc(g.tanggal)}</option>`).join('') : '<option value="">Belum ada grup di Data Barang</option>';
-    if (grup.some(g => String(g.id) === lama)) sel.value = lama;
-    pkRender();
-  }
-
-  function pkCsv(h) {
-    const baris = [['Grup', 'No. dus', 'Barang', 'Kategori', 'Isi per dus (pcs)', 'Jumlah dus', 'Total pcs', 'Volume (m3)', 'Berat produk (kg)'].map(csvSel)];
-    h.baris.filter(b => !b.lama).forEach(b => b.segmen.forEach(s => baris.push([
-      csvSel(h.g.nama), csvSel(s.dari === s.sampai ? s.dari : s.dari + '-' + s.sampai), csvSel(b.r.nama), csvSel(b.r.kategori),
-      s.pcs, s.dus, s.total, String(+s.cbm.toFixed(6)).replace('.', ','), dec(s.kg)
-    ])));
-    kirimCsv('poki-packing-' + namaFile(h.g.nama) + '.csv', baris);
-  }
-
-  $('btnPkCetak').addEventListener('click', () => {
-    const h = pkAktif();
-    if (h) cetakArea(`<div class="doc"><div class="doc-top"><div><h1>PACKING LIST</h1><p>${esc(h.g.nama)}<br>Tanggal ${esc(h.g.tanggal)}</p></div>${docKop()}</div>${pkTabel(h)}
-      <div class="ttd"><div>Disiapkan oleh<span>${esc(admin.nama)}</span></div><div>Diperiksa<span>&nbsp;</span></div></div></div>`);
-  });
-  $('btnPkCsv').addEventListener('click', () => { const h = pkAktif(); if (h) pkCsv(h); });
 
   /* ================= PO dari screenshot ================= */
 
@@ -1877,7 +1941,7 @@ if (typeof document !== 'undefined') {
     po = arr(K_PO); db = arr(K_DB); retur = arr(K_RETUR); jual = arr(K_JUAL); hasilScan = arr(K_SCAN);
     Object.assign(admin, { nama: 'Poki Collections', alamat: '', telp: '', email: '', tujuan: '', ...(baca(K_ADMIN, {}) || {}) });
     document.querySelectorAll('select[data-k="kategori"], #dbKategori').forEach(s => isiKategori(s, s.value));
-    renderRules(); renderData(); isiDbSel(); dbRender(); poSegarkan(); pkSegarkan(); pfRender(); adSegarkan(); rtRender(); jlSegarkan(); sbRender(); perbarui();
+    renderRules(); renderData(); isiDbSel(); dbRender(); poSegarkan(); pfRender(); adSegarkan(); rtRender(); jlSegarkan(); sbRender(); perbarui();
   }
   window.pokiData = { kunci: SEMUA_KUNCI.filter(k => k !== KUNCI), muatUlang };
 
