@@ -19,11 +19,12 @@ function bulatkan(n) {
 }
 
 // Tarif pengiriman dari tabel berat: baris 0 = 0–1 kg, baris 1 = 1–2 kg, dst.
-// Kolom 0 = non cashback, kolom 1 = cashback. Di atas tabel dipakai baris terakhir.
-function ongkirBerat(kg, tabel, cashback) {
+// Di atas tabel dipakai baris terakhir. (Data lama berbentuk [nonCashback, cashback]: kolom pertama dipakai.)
+function ongkirBerat(kg, tabel) {
   if (!tabel || !tabel.length || !(kg > 0)) return 0;
   const i = Math.min(tabel.length - 1, Math.max(0, Math.ceil(kg - 1e-9) - 1));
-  return tabel[i][cashback ? 1 : 0] || 0;
+  const v = tabel[i];
+  return (Array.isArray(v) ? v[0] : v) || 0;
 }
 
 // Hitung mundur: harga jual agar setelah semua beban tetap dapat "dapat" per pcs.
@@ -108,22 +109,25 @@ if (typeof document !== 'undefined') {
   }, true);
 
   const OPSI = ['namaGrup', 'forwarder', 'metode', 'mataUang', 'kurs', 'uangDapat'];
-  const MP = [['tiktok', 'TikTok'], ['shopee', 'Shopee'], ['langsung', 'Jual langsung']];
+  const MP = [['tiktok', 'TikTok'], ['shopee', 'Shopee'], ['lazada', 'Lazada'], ['langsung', 'Jual langsung']];
   const NAMA = Object.fromEntries(MP);
   const JI = Object.fromEntries(MP.map(([k], i) => [k, i]));
   const URUT_LAMA = ['shopee', 'tiktok', 'langsung']; // urutan kolom di data lama
 
   const BERAT = ['0 – 1 Kg', '1 – 2 Kg', '2 – 3 Kg', '3 – 4 Kg', '4 – 5 Kg'];
-  const KIRIM_BAWAAN = [[3000, 3200], [3200, 3500], [5000, 5300], [7000, 7500], [7000, 7500]];
+  const KIRIM_BAWAAN = [3000, 3200, 5000, 7000, 7000];
   const RULE_BAWAAN = {
-    tiktok: { biaya: { admin: 8, ongkir: 7.5, aff: 8, kemasan: 1250, growth: 3.5, pph: 0.5 }, kirim: KIRIM_BAWAAN, toko: [] },
-    shopee: { biaya: { admin: 8, ongkir: 4, aff: 0, kemasan: 1250, growth: 4, pph: 0.5 }, kirim: KIRIM_BAWAAN, toko: [] },
+    tiktok: { biaya: { admin: 8, ongkir: 7.5, aff: 8, kemasan: 1250, growth: 3.5, pph: 0.5 }, kirim: KIRIM_BAWAAN },
+    shopee: { biaya: { admin: 8, ongkir: 4, aff: 0, kemasan: 1250, growth: 4, pph: 0.5 }, kirim: KIRIM_BAWAAN },
+    // Lazada: angka awal perkiraan, samakan dengan Seller Center Lazada Anda di menu Rules
+    lazada: { biaya: { admin: 8, ongkir: 4, aff: 0, kemasan: 1250, growth: 2, pph: 0.5 }, kirim: KIRIM_BAWAAN },
     langsung: { biaya: { lain: 0, kemasan: 1250 } }
   };
   // [kunci, label, jenis]  jenis: % atau rp
   const BIAYA_FIELD = {
     tiktok: [['admin', 'Admin (%)', '%'], ['ongkir', 'Ongkir (%)', '%'], ['aff', 'Affiliasi (%)', '%'], ['kemasan', 'Kemasan (Rp.)', 'rp'], ['growth', 'Growth Xtra (%)', '%'], ['pph', 'PPh 22 (%)', '%']],
     shopee: [['admin', 'Admin (%)', '%'], ['ongkir', 'Ongkir (%)', '%'], ['aff', 'Affiliasi (%)', '%'], ['kemasan', 'Kemasan (Rp.)', 'rp'], ['growth', 'Layanan (%)', '%'], ['pph', 'PPh 22 (%)', '%']],
+    lazada: [['admin', 'Komisi / Admin (%)', '%'], ['ongkir', 'Ongkir (%)', '%'], ['aff', 'Affiliasi (%)', '%'], ['kemasan', 'Kemasan (Rp.)', 'rp'], ['growth', 'Biaya layanan / pembayaran (%)', '%'], ['pph', 'PPh 22 (%)', '%']],
     langsung: [['lain', 'Biaya lain (%)', '%'], ['kemasan', 'Kemasan (Rp.)', 'rp']]
   };
 
@@ -132,7 +136,7 @@ if (typeof document !== 'undefined') {
   const terbuka = new Set();
 
   const baca = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
-  const tulis = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; /* mode privat / penuh */ } };
+  const tulis = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); window.pokiTulis?.(k, v); return true; } catch (e) { return false; /* mode privat / penuh */ } };
 
   function muatRules() {
     const s = baca(K_RULES, {});
@@ -141,9 +145,9 @@ if (typeof document !== 'undefined') {
       const d = RULE_BAWAAN[k], x = s[k] || {};
       out[k] = { biaya: { ...d.biaya, ...(x.biaya || {}) } };
       if (d.kirim) {
-        out[k].kirim = Array.isArray(x.kirim) && x.kirim.length === d.kirim.length && x.kirim.every(r => Array.isArray(r) && r.length === 2)
-          ? x.kirim.map(r => [...r]) : d.kirim.map(r => [...r]);
-        out[k].toko = Array.isArray(x.toko) ? x.toko.filter(t => t && t.id) : [];
+        // data lama berisi [nonCashback, cashback] per baris: ambil kolom pertama
+        const lama = Array.isArray(x.kirim) && x.kirim.length === d.kirim.length ? x.kirim.map(r => Array.isArray(r) ? r[0] : r) : null;
+        out[k].kirim = lama && lama.every(v => typeof v === 'number' && v >= 0) ? lama : [...d.kirim];
       }
     }
     return out;
@@ -153,6 +157,7 @@ if (typeof document !== 'undefined') {
   let grup = baca(K_DATA, []);
   const arr = k => { const v = baca(k, []); return Array.isArray(v) ? v : []; };
   let po = arr(K_PO), db = arr(K_DB);
+  window.pokiDb = () => db; // dipakai menu Marketplace untuk saran produk
   const admin = { nama: 'Poki Collections', alamat: '', telp: '', email: '', tujuan: '', ...(baca(K_ADMIN, {}) || {}) };
 
   const rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
@@ -181,18 +186,6 @@ if (typeof document !== 'undefined') {
     const daftar = nilai && !kategori.includes(nilai) ? [...kategori, nilai] : kategori;
     sel.innerHTML = daftar.map(k => `<option>${esc(k)}</option>`).join('');
     sel.value = nilai || kategori[0];
-  }
-
-  // Sinkronisasi daftar toko bila dropdown tersedia di DOM
-  function isiTokoSel() {
-    for (const [k, id] of [['tiktok', 'tokoTiktok'], ['shopee', 'tokoShopee']]) {
-      const sel = $(id);
-      if (!sel) continue;
-      const lama = sel.value, daftar = rules[k].toko;
-      sel.innerHTML = '<option value="">Tanpa cashback (toko belum dipilih)</option>' +
-        daftar.map(t => `<option value="${esc(t.id)}">${esc(t.nama || '(tanpa nama)')}${t.cashback ? ' · Cashback' : ''}</option>`).join('');
-      sel.value = daftar.some(t => t.id === lama) ? lama : '';
-    }
   }
 
   function tambah(data = {}) {
@@ -224,13 +217,12 @@ if (typeof document !== 'undefined') {
 
   /* ---------- Aturan biaya per marketplace ---------- */
 
-  function aturan(k, berat, tokoId) {
+  function aturan(k, berat) {
     const r = rules[k], b = r.biaya;
     if (k === 'langsung') return { persen: [['Biaya lain', b.lain]], tetap: [['Kemasan', b.kemasan]] };
-    const cashback = !!r.toko.find(t => t.id === tokoId)?.cashback;
     return {
       persen: [['Admin', b.admin], ['Ongkir', b.ongkir], ['Affiliasi', b.aff], [k === 'tiktok' ? 'Growth Xtra' : 'Layanan', b.growth], ['PPh 22', b.pph]],
-      tetap: [['Kemasan', b.kemasan], ['Pengiriman', ongkirBerat(berat, r.kirim, cashback)]]
+      tetap: [['Kemasan', b.kemasan], ['Pengiriman', ongkirBerat(berat, r.kirim)]]
     };
   }
 
@@ -263,8 +255,7 @@ if (typeof document !== 'undefined') {
     const opsi = {
       forwarder: angka($('forwarder').value), biayaLain: 0,
       metode: $('metode').value, mataUang: $('mataUang').value, kurs: angka($('kurs').value),
-      dapat: angka($('uangDapat').value),
-      toko: { tiktok: '', shopee: '' }
+      dapat: angka($('uangDapat').value)
     };
     const barang = bacaForm()
       .map((b, i) => ({
@@ -278,10 +269,11 @@ if (typeof document !== 'undefined') {
     const salah = validasi(barang, opsi);
     $('pesan').textContent = salah;
     $('hasil').hidden = !!salah;
-    if (salah) { terakhir = null; return; }
+    $('rcPesan').textContent = salah ? `Rincian muncul setelah data lengkap. ${salah}` : '';
+    if (salah) { terakhir = null; $('rincian').innerHTML = ''; return; }
 
     const h = hitung(barang, opsi);
-    h.rows.forEach(r => r.jual = MP.map(([k]) => hargaJual(r.hpp, opsi.dapat, aturan(k, r.berat, opsi.toko[k]))));
+    h.rows.forEach(r => r.jual = MP.map(([k]) => hargaJual(r.hpp, opsi.dapat, aturan(k, r.berat))));
     terakhir = h; opsiTerakhir = opsi;
 
     $('ringkasan').innerHTML = [
@@ -292,20 +284,88 @@ if (typeof document !== 'undefined') {
     ].map(([a, b]) => `<div class="stat">${a}<b>${b}</b></div>`).join('');
 
     $('hasilBarang').innerHTML = h.rows.map(r => kartu(r, opsi)).join('');
+    renderRincian(h, opsi);
   }
 
-  function namaToko(k, id) {
-    const t = rules[k].toko?.find(x => x.id === id);
-    return t ? (t.nama || '(tanpa nama)') + (t.cashback ? ' · Cashback' : ' · Non cashback') : '';
+  /* ---------- Rincian perhitungan (langkah demi langkah, angka isian dibuat tebal) ---------- */
+
+  const B = t => `<b>${t}</b>`;                 // angka dari isian pengguna
+  const H = t => `<span class="rc-h">${t}</span>`; // angka hasil hitungan / tarif Rules
+  const langkah = (judul, rumus, isi, hasil) => `<div class="rc-step"><div class="rc-t">${judul}</div>` +
+    `<div class="rc-f">${rumus}</div><div class="rc-s">${isi}${hasil ? ` = ${hasil}` : ''}</div></div>`;
+  const tingkatBerat = kg => Math.min(BERAT.length - 1, Math.max(0, Math.ceil(kg - 1e-9) - 1));
+
+  function rincianKanal(k, nama, r, opsi, j) {
+    const a = aturan(k, r.berat);
+    const pct = a.persen.reduce((s, [, v]) => s + v, 0), tetap = a.tetap.reduce((s, [, v]) => s + v, 0);
+    const mentah = (r.hpp + opsi.dapat + tetap) / (1 - pct / 100);
+    const kelipatan = mentah >= 10000 ? 500 : 100;
+    const baris = [];
+    baris.push(langkah('Biaya persen', 'jumlahkan semua persen dari Rules',
+      a.persen.map(([l, v]) => `${l} ${H(num(v, 2) + '%')}`).join(' + '), H(num(pct, 2) + '%')));
+    baris.push(langkah('Biaya tetap', 'kemasan + pengiriman (tarif sesuai berat per pcs)',
+      a.tetap.map(([l, v]) => l === 'Pengiriman'
+        ? `Pengiriman ${H(rp(v))} <small>(berat ${B(num(r.berat, 2))} kg → baris ${BERAT[tingkatBerat(r.berat)]}${r.berat > BERAT.length ? ', di atas tabel: baris terakhir' : ''})</small>`
+        : `${l} ${H(rp(v))}`).join(' + '), H(rp(tetap))));
+    baris.push(langkah('Harga sebelum dibulatkan', '(HPP + uang dapat + biaya tetap) ÷ (1 − biaya persen)',
+      `(${H(rp(r.hpp))} + ${B(rp(opsi.dapat))} + ${H(rp(tetap))}) ÷ (1 − ${H(num(pct, 2) + '%')})`, H(rp2(mentah))));
+    baris.push(langkah('Harga jual', `dibulatkan ke atas, kelipatan Rp${num(kelipatan)}`, `⌈${H(rp2(mentah))} ÷ ${num(kelipatan)}⌉ × ${num(kelipatan)}`, H(rp(j.harga))));
+    baris.push(langkah('Beban dalam rupiah', 'harga jual × persen, ditambah biaya tetap',
+      j.rincian.filter(([, v]) => v > 0).map(([l, v, p]) => p != null ? `${l}: ${H(rp(j.harga))} × ${H(num(p, 2) + '%')} = ${H(rp(v))}` : `${l}: ${H(rp(v))}`).join('<br>'),
+      `total beban ${H(rp(j.potongan))}`));
+    baris.push(langkah('Uang dapat per pcs', 'harga jual − total beban − HPP', `${H(rp(j.harga))} − ${H(rp(j.potongan))} − ${H(rp(r.hpp))}`, H(rp(j.dapat))));
+    return `<details class="rc-kanal"><summary>${nama} <span class="rc-h">${rp(j.harga)}</span></summary>${baris.join('')}</details>`;
+  }
+
+  function rincianBarang(r, opsi, h, terbukaAwal) {
+    const cny = opsi.mataUang === 'CNY', key = `${r.no}::${r.nama}`;
+    const mulai = h.rows.length > 1 ? 'total semua barang' : 'barang ini';
+    const s = [];
+    s.push(langkah('1. Harga beli per pcs (Rp)', cny ? 'harga Yuan × kurs' : 'harga beli sesuai isian',
+      cny ? `${B('¥ ' + num(r.harga, 2))} × ${B(rp(opsi.kurs))}` : B(rp2(r.harga)), H(rp2(r.hargaRp))));
+    s.push(langkah('2. Modal barang', 'harga beli per pcs × jumlah pesan', `${H(rp2(r.hargaRp))} × ${B(num(r.qty))} pcs`, H(rp(r.modal))));
+    s.push(langkah('3. Jumlah dus', 'jumlah pesan ÷ isi per dus, dibulatkan ke atas',
+      `⌈${B(num(r.qty))} ÷ ${B(num(r.isi))}⌉ = ⌈${H(num(r.qty / r.isi, 2))}⌉`, `${H(num(r.dus))} dus`));
+    s.push(langkah('4. Volume satu dus', 'panjang × lebar × tinggi (cm) ÷ 1.000.000',
+      `${B(num(r.p, 2))} × ${B(num(r.l, 2))} × ${B(num(r.t, 2))} ÷ 1.000.000`, `${H(num(r.cbmDus, 6))} m³`));
+    s.push(langkah('5. Volume seluruh dus', 'volume satu dus × jumlah dus', `${H(num(r.cbmDus, 6))} × ${H(num(r.dus))}`, `${H(num(r.cbm, 6))} m³`));
+    const dasar = { cbm: ['volume barang ÷ total volume', `${H(num(r.cbm, 6))} ÷ ${H(num(h.tCbm, 6))} m³`],
+      qty: ['pcs barang ÷ total pcs', `${B(num(r.qty))} ÷ ${H(num(h.tQty))} pcs`],
+      nilai: ['modal barang ÷ total modal', `${H(rp(r.modal))} ÷ ${H(rp(h.tModal))}`] }[opsi.metode];
+    s.push(langkah('6. Porsi forwarder', dasar[0], dasar[1], H(num(r.porsi * 100, 4) + '%')));
+    s.push(langkah('7. Forwarder untuk barang ini', 'biaya forwarder × porsi', `${B(rp(opsi.forwarder))} × ${H(num(r.porsi * 100, 4) + '%')}`, H(rp(r.ongkir))));
+    s.push(langkah('8. Forwarder per pcs', 'forwarder barang ÷ jumlah pesan', `${H(rp(r.ongkir))} ÷ ${B(num(r.qty))}`, H(rp2(r.ongkir / r.qty))));
+    s.push(langkah('9. Total HPP', 'modal barang + forwarder barang', `${H(rp(r.modal))} + ${H(rp(r.ongkir))}`, H(rp(r.totalHpp))));
+    s.push(langkah('10. HPP per pcs', 'total HPP ÷ jumlah pesan (sama dengan harga beli + forwarder per pcs)',
+      `${H(rp(r.totalHpp))} ÷ ${B(num(r.qty))} &nbsp;|&nbsp; ${H(rp2(r.hargaRp))} + ${H(rp2(r.ongkir / r.qty))}`, H(rp(r.hpp))));
+    const kanal = MP.map(([k, nama], i) => rincianKanal(k, nama, r, opsi, r.jual[i])).join('');
+    return `<details class="rc-barang" data-rc="${esc(key)}"${terbukaAwal ? ' open' : ''}>
+      <summary>${esc(r.nama)} <small>${esc(r.kategori)} · HPP per pcs ${H(rp(r.hpp))}</small></summary>
+      <div class="rc-bagian">Langkah menghitung HPP</div>${s.join('')}
+      <div class="rc-bagian">Harga jual per marketplace <small>(uang dapat target ${B(rp(opsi.dapat))} per pcs)</small></div>${kanal}
+    </details>`;
+  }
+
+  function renderRincian(h, opsi) {
+    const buka = new Map([...$('rincian').querySelectorAll('[data-rc]')].map(d => [d.dataset.rc, d.open]));
+    const awal = !buka.size;
+    const total = h.rows.length > 1
+      ? `${langkah('Total semua barang', 'jumlahkan volume, pcs, dan modal tiap barang',
+          `Volume ${h.rows.map(r => H(num(r.cbm, 6))).join(' + ')} = ${H(num(h.tCbm, 6) + ' m³')}<br>Pcs ${h.rows.map(r => B(num(r.qty))).join(' + ')} = ${H(num(h.tQty))}<br>Modal ${h.rows.map(r => H(rp(r.modal))).join(' + ')} = ${H(rp(h.tModal))}`, '')}` : '';
+    const dasar = { cbm: 'volume (m³)', qty: 'jumlah pcs', nilai: 'nilai barang' }[opsi.metode];
+    const ringkas = langkah('Modal sampai gudang', 'total modal barang + biaya forwarder',
+      `${H(rp(h.tModal))} + ${B(rp(opsi.forwarder))}`, H(rp(h.grand))) +
+      `<p class="hint">Forwarder ${B(rp(opsi.forwarder))} dibagi berdasarkan ${dasar}${opsi.mataUang === 'CNY' ? `, harga Yuan dikonversi dengan kurs ${B(rp(opsi.kurs))}` : ''}.</p>`;
+    $('rincian').innerHTML = `<div class="rc-umum">${total}${ringkas}</div>` +
+      h.rows.map((r, i) => rincianBarang(r, opsi, h, buka.has(`${r.no}::${r.nama}`) ? buka.get(`${r.no}::${r.nama}`) : awal && i === 0)).join('');
   }
 
   function kanal(j, i, r, opsi) {
     const k = MP[i][0];
-    const toko = k === 'langsung' ? '' : namaToko(k, opsi.toko[k]);
     const baris = j.rincian.filter(([, v]) => v > 0).map(([l, v, p]) =>
       `<div><dt>${esc(l)}${p != null ? ` <small>${num(p, 2)}%</small>` : ''}${l === 'Pengiriman' ? ` <small>${num(r.berat, 2)} kg</small>` : ''}</dt><dd>${rp(v)}</dd></div>`).join('');
     return `<div class="kanal">
-      <h4>${MP[i][1]}${toko ? `<small>${esc(toko)}</small>` : ''}</h4>
+      <h4>${MP[i][1]}</h4>
       <b class="big">${rp(j.harga)}</b>
       <dl>
         ${baris}
@@ -419,24 +479,12 @@ if (typeof document !== 'undefined') {
     if (k !== 'langsung') {
       const kirim = BERAT.map((b, i) => `
         <span class="bt">${b}</span>
-        <input data-r="kirim.${i}.0" class="rupiah" inputmode="numeric" value="${num(r.kirim[i][0])}" aria-label="${b} non cashback">
-        <input data-r="kirim.${i}.1" class="rupiah" inputmode="numeric" value="${num(r.kirim[i][1])}" aria-label="${b} cashback">`).join('');
-      const toko = r.toko.map(t => `
-        <div class="rtoko">
-          <input data-toko="${esc(t.id)}" value="${esc(t.nama)}" placeholder="Nama toko" aria-label="Nama toko">
-          <label class="cb"><input type="checkbox" data-cb="${esc(t.id)}"${t.cashback ? ' checked' : ''}> Cashback</label>
-          <button type="button" class="btn btn-danger rx" data-del="${esc(t.id)}" aria-label="Hapus toko">✕</button>
-        </div>`).join('');
+        <input data-r="kirim.${i}" class="rupiah" inputmode="numeric" value="${num(r.kirim[i])}" aria-label="Tarif pengiriman ${b}">`).join('');
       html += `
         <h3 class="rh">Pengiriman per berat (Rp.)</h3>
         <div class="rbox"><div class="rkirim">
-          <span class="th">Berat</span><span class="th">Non Cashback</span><span class="th">Cashback</span>${kirim}
-        </div></div>
-        <h3 class="rh">Toko</h3>
-        <div class="rbox">
-          ${toko || '<p class="notice">Belum ada toko. Tambah toko supaya bisa dipilih di Kalkulator.</p>'}
-          <button type="button" class="btn btn-ghost btn-block" id="btnTokoBaru">+ Tambah toko</button>
-        </div>`;
+          <span class="th">Berat</span><span class="th">Tarif</span>${kirim}
+        </div></div>`;
     }
     $('rulesBody').innerHTML = html;
   }
@@ -444,18 +492,11 @@ if (typeof document !== 'undefined') {
   function aturInput(t) {
     const r = rules[mpRules];
     if (t.dataset.r) {
-      const [grp, a, b] = t.dataset.r.split('.');
+      const [grp, a] = t.dataset.r.split('.');
       const v = angka(t.value);
-      if (grp === 'biaya') r.biaya[a] = v; else r.kirim[+a][+b] = v;
-    } else if (t.dataset.toko) {
-      const x = r.toko.find(z => z.id === t.dataset.toko);
-      if (x) x.nama = t.value;
-    } else if (t.dataset.cb) {
-      const x = r.toko.find(z => z.id === t.dataset.cb);
-      if (x) x.cashback = t.checked;
+      if (grp === 'biaya') r.biaya[a] = v; else r.kirim[+a] = v;
     }
     tulis(K_RULES, rules);
-    isiTokoSel();
   }
 
   function unduhCsv() {
@@ -526,22 +567,6 @@ if (typeof document !== 'undefined') {
   });
 
   document.querySelectorAll('.mp').forEach(b => b.addEventListener('click', () => { mpRules = b.dataset.mp; renderRules(); }));
-  $('rulesBody').addEventListener('click', async e => {
-    const btn = e.target.closest('button');
-    if (!btn) return;
-    const r = rules[mpRules];
-    if (btn.id === 'btnTokoBaru') {
-      r.toko.push({ id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nama: '', cashback: false });
-      tulis(K_RULES, rules); renderRules(); isiTokoSel();
-      const semua = $('rulesBody').querySelectorAll('[data-toko]');
-      semua[semua.length - 1].focus();
-    } else if (btn.dataset.del) {
-      if (!await popTanya('Hapus toko ini?')) return;
-      r.toko = r.toko.filter(t => t.id !== btn.dataset.del);
-      tulis(K_RULES, rules); renderRules(); isiTokoSel(); perbarui();
-    }
-  });
-
   $('dataList').addEventListener('click', async e => {
     const d = e.target.closest('button')?.dataset;
     if (!d) return;
@@ -1737,18 +1762,32 @@ if (typeof document !== 'undefined') {
     if (!isi.length) return await popInfo('Backup ini tidak berisi data.');
     const rusak = isi.find(([k, v]) => !bentukCocok(k, v));
     if (rusak) return await popInfo(`Data "${rusak[0]}" di file ini rusak, pemulihan dibatalkan.`);
-    if (!await popTanya(`Pulihkan ${isi.length} bagian data dari file ini? Data yang ada di perangkat ini akan ditimpa.`)) return;
+    if (!await popTanya(`Pulihkan ${isi.length} bagian data dari file ini? Data yang ada di perangkat ini dan di cloud akan ditimpa.`)) return;
     for (const [k, v] of isi) if (!tulis(k, v)) return await popInfo('Gagal menyimpan: penyimpanan browser penuh atau diblokir.');
+    try { await window.pokiSinkron?.kirimSemua(); } catch (err) { /* tetap lanjut; antrian dikirim saat login berikutnya */ }
     location.reload();
   });
   $('btnHapusSemua').addEventListener('click', async () => {
-    if (!await popTanya('Hapus SEMUA data (grup barang, PO, database produk, retur, rules, profil)? Tidak bisa dibatalkan. Sebaiknya unduh backup dulu.')) return;
+    if (!await popTanya('Hapus SEMUA data (grup barang, PO, database produk, retur, rules, profil) di perangkat ini DAN di cloud? Tidak bisa dibatalkan. Sebaiknya unduh backup dulu.')) return;
+    try { await window.pokiSinkron?.hapusSemua(); } catch (err) { return await popInfo('Gagal menghapus data di cloud. Tidak ada yang dihapus.'); }
+    try { localStorage.removeItem('poki-sync-antri'); localStorage.removeItem('poki-sync-pernah'); } catch (err) { /* abaikan */ }
     try { SEMUA_KUNCI.forEach(k => localStorage.removeItem(k)); } catch (err) { /* abaikan */ }
     try { indexedDB.deleteDatabase('poki-pdf'); } catch (err) { /* abaikan */ }
     setTimeout(() => location.reload(), 300);
   });
 
-  isiTokoSel();
+  // Dipanggil sinkron.js setelah data dari cloud ditulis ke penyimpanan perangkat
+  function muatUlang() {
+    Object.assign(rules, muatRules());
+    kategori = baca(K_KAT, ['Makanan Anjing', 'Aksesoris Anjing']);
+    grup = baca(K_DATA, []);
+    po = arr(K_PO); db = arr(K_DB); retur = arr(K_RETUR); jual = arr(K_JUAL); hasilScan = arr(K_SCAN);
+    Object.assign(admin, { nama: 'Poki Collections', alamat: '', telp: '', email: '', tujuan: '', ...(baca(K_ADMIN, {}) || {}) });
+    document.querySelectorAll('select[data-k="kategori"], #dbKategori').forEach(s => isiKategori(s, s.value));
+    renderRules(); renderData(); isiDbSel(); dbRender(); poSegarkan(); pkSegarkan(); adSegarkan(); rtRender(); jlSegarkan(); sbRender(); perbarui();
+  }
+  window.pokiData = { kunci: SEMUA_KUNCI.filter(k => k !== KUNCI), muatUlang };
+
   renderRules();
   const data = baca(KUNCI, null);
   muat(Array.isArray(data?.barang) ? data.barang : [], data?.opsi);

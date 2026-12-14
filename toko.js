@@ -8,7 +8,7 @@
   const pesan = t => { $('mpPesan').textContent = t; };
   const kartu = (p, kelola) => `<article class="produk">
     ${p.foto?.startsWith('data:image/') ? `<img src="${esc(p.foto)}" alt="${esc(p.nama)}">` : '<div class="kosong">🐶</div>'}
-    <h3>${esc(p.nama)}</h3><span class="harga">${rp(p.harga)}</span>
+    <h3>${esc(p.nama)}</h3>${p.sku ? `<p>SKU ${esc(p.sku)}</p>` : ''}<span class="harga">${rp(p.harga)}</span>
     <p>${esc([p.kategori, p.stok === null ? '' : p.stok > 0 ? `Stok ${p.stok}` : 'Habis'].filter(Boolean).join(', '))}</p>
     <p>${esc(p.deskripsi)}</p>
     ${kelola ? `<p>${p.tampil ? 'Tampil di etalase' : 'Disembunyikan'}</p><button class="btn btn-ghost btn-small" data-edit="${esc(p.id)}">Edit</button><button class="btn btn-danger btn-small" data-hapus="${esc(p.id)}">Hapus</button>` : ''}
@@ -16,7 +16,7 @@
 
   function render() {
     const cari = $('tkCari').value.trim().toLowerCase();
-    const tampil = produk.filter(p => p.tampil && `${p.nama} ${p.kategori}`.toLowerCase().includes(cari));
+    const tampil = produk.filter(p => p.tampil && `${p.nama} ${p.kategori} ${p.sku || ''}`.toLowerCase().includes(cari));
     $('tkGrid').innerHTML = tampil.map(p => kartu(p)).join('');
     $('tkPesan').textContent = tampil.length ? '' : 'Belum ada produk di etalase.';
     $('mpGrid').innerHTML = produk.map(p => kartu(p, true)).join('');
@@ -48,6 +48,7 @@
 
   $('mpForm').addEventListener('reset', () => {
     edit = null; foto = ''; pesan('');
+    tutupSaran();
     $('mpPratinjau').hidden = true;
     $('mpJudul').textContent = 'Tambah produk etalase';
   });
@@ -57,7 +58,9 @@
     if (!window.firebase?.apps.length) return pesan('Firebase belum disambungkan.');
     const nama = $('mpNama').value.trim(), harga = Number($('mpHarga').value.replace(/\D/g, '')), stok = $('mpStok').value.replace(/\D/g, '');
     if (!nama || !harga) return pesan('Isi nama dan harga.');
-    const data = { nama, harga, stok: stok === '' ? null : Number(stok), kategori: $('mpKat').value.trim(), deskripsi: $('mpDesk').value.trim(), tampil: $('mpTampil').checked, foto };
+    const sku = $('mpSku').value.trim().toUpperCase();
+    if (sku && produk.some(p => p.id !== edit && String(p.sku || '').toUpperCase() === sku)) return pesan(`SKU ${sku} sudah ada di etalase. Edit produk yang lama, atau pakai SKU lain.`);
+    const data = { nama, sku, harga, stok: stok === '' ? null : Number(stok), kategori: $('mpKat').value.trim(), deskripsi: $('mpDesk').value.trim(), tampil: $('mpTampil').checked, foto };
     $('mpSimpan').disabled = true; pesan('Menyimpan…');
     try {
       await Promise.race([edit ? col().doc(edit).set(data) : col().add(data),
@@ -70,6 +73,246 @@
     $('mpSimpan').disabled = false;
   });
 
+
+  /* ---------- Saran produk dari Database Produk (ketik nama atau SKU) ---------- */
+  const dbProduk = () => (window.pokiDb?.() || []).filter(x => x && x.nama);
+  const namaLengkap = x => [x.nama, x.varian, x.warna && x.warna !== 'Random' ? x.warna : ''].filter(Boolean).join(' ');
+  const SARAN = [['mpSku', 'mpSaranSku'], ['mpNama', 'mpSaranNama']];
+  const tutupSaran = () => SARAN.forEach(([i, l]) => { $(l).hidden = true; $(i).setAttribute('aria-expanded', 'false'); });
+
+  function tampilSaran(idInput, idList) {
+    const q = $(idInput).value.trim().toLowerCase();
+    const cocok = dbProduk().filter(x => !q || `${x.sku} ${namaLengkap(x)} ${x.kategori || ''}`.toLowerCase().includes(q)).slice(0, 8);
+    tutupSaran();
+    const ul = $(idList);
+    ul.innerHTML = cocok.map((x, i) => `<li role="option" data-id="${esc(x.id)}" id="${idList}-${i}"><b>${esc(x.sku)}</b> ${esc(namaLengkap(x))}<small>${esc(x.kategori || '')}</small></li>`).join('');
+    ul.hidden = !cocok.length;
+    $(idInput).setAttribute('aria-expanded', String(!!cocok.length));
+  }
+
+  function pilihSaran(id) {
+    const x = dbProduk().find(d => String(d.id) === String(id));
+    if (!x) return;
+    $('mpSku').value = x.sku || '';
+    $('mpNama').value = namaLengkap(x).slice(0, 80);
+    if (!$('mpKat').value.trim() && x.kategori) $('mpKat').value = x.kategori;
+    tutupSaran();
+    pesan('Data diambil dari Database Produk. Isi harga jual dan stok.');
+    $('mpHarga').focus();
+  }
+
+  for (const [idInput, idList] of SARAN) {
+    const el = $(idInput), ul = $(idList);
+    el.addEventListener('input', () => tampilSaran(idInput, idList));
+    el.addEventListener('focus', () => tampilSaran(idInput, idList));
+    el.addEventListener('blur', () => setTimeout(tutupSaran, 150));
+    el.addEventListener('keydown', e => {
+      const li = [...ul.children];
+      if (ul.hidden || !li.length) return;
+      let i = li.findIndex(x => x.classList.contains('aktif'));
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        li[i]?.classList.remove('aktif');
+        i = e.key === 'ArrowDown' ? (i + 1) % li.length : (i - 1 + li.length) % li.length;
+        li[i].classList.add('aktif'); li[i].scrollIntoView({ block: 'nearest' });
+        el.setAttribute('aria-activedescendant', li[i].id);
+      } else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); pilihSaran(li[i].dataset.id); }
+      else if (e.key === 'Escape') tutupSaran();
+    });
+    // mousedown (bukan click) supaya terjadi sebelum input kehilangan fokus
+    ul.addEventListener('mousedown', e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pilihSaran(li.dataset.id); } });
+  }
+
+  /* ---------- Tambah massal: tarik file Excel atau PDF ---------- */
+  const KOLOM = {
+    sku: ['sku', 'kode', 'kode produk', 'kode barang', 'seller sku', 'sku induk', 'nomor sku'],
+    nama: ['nama produk', 'nama', 'produk', 'nama barang', 'product name', 'item name', 'barang', 'title'],
+    harga: ['harga', 'harga jual', 'harga satuan', 'harga (rp)', 'price', 'selling price'],
+    stok: ['stok', 'stock', 'qty', 'jumlah', 'quantity'],
+    kategori: ['kategori', 'category', 'jenis'],
+    deskripsi: ['deskripsi', 'description', 'keterangan', 'catatan']
+  };
+  let massal = [];
+  const massalPesan = (t, jenis = '') => { pesan(t); $('mpPesan').className = 'notice ' + jenis; };
+
+  // Format Indonesia: 15.400 = lima belas ribu empat ratus; 12,5 = dua belas koma lima
+  function angka(v) {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+    let s = String(v ?? '').trim().replace(/rp|\s/gi, '');
+    if (!s) return NaN;
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    const n = Number(s);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  const muatSkrip = (src, ada) => ada() ? Promise.resolve() : new Promise((ok, gagal) => document.head.append(Object.assign(document.createElement('script'),
+    { src, onload: ok, onerror: () => gagal(new Error('Pustaka gagal dimuat. Cek koneksi internet.')) })));
+  const muatXlsx = () => muatSkrip('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', () => window.XLSX);
+  const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  const muatPdf = async () => {
+    await muatSkrip(PDFJS + 'pdf.min.js', () => window.pdfjsLib);
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+  };
+
+  async function barisExcel(buf) {
+    await muatXlsx();
+    const wb = XLSX.read(buf, { type: 'array' });
+    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+  }
+
+  // PDF -> baris sel: kelompokkan teks per baris (posisi y), lalu pisahkan kolom dari celah antar teks (posisi x)
+  async function barisPdf(buf) {
+    await muatPdf();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    const hasil = [];
+    for (let h = 1; h <= pdf.numPages; h++) {
+      const isi = (await (await pdf.getPage(h)).getTextContent()).items.filter(i => String(i.str).trim());
+      const garis = [];
+      for (const i of isi) {
+        const y = i.transform[5];
+        let g = garis.find(z => Math.abs(z.y - y) <= 3);
+        if (!g) garis.push(g = { y, item: [] });
+        g.item.push({ x: i.transform[4], w: i.width, s: i.str });
+      }
+      garis.sort((a, b) => b.y - a.y);
+      for (const g of garis) {
+        g.item.sort((a, b) => a.x - b.x);
+        const sel = []; let cur = '', akhir = null, x0 = 0;
+        for (const i of g.item) {
+          const celah = akhir === null ? 0 : i.x - akhir;
+          if (cur && celah > 8) { sel.push({ x: x0, s: cur.trim() }); cur = ''; }
+          if (!cur) x0 = i.x;
+          cur += (cur && celah > 1 ? ' ' : '') + i.s;
+          akhir = i.x + i.w;
+        }
+        if (cur.trim()) sel.push({ x: x0, s: cur.trim() });
+        // satu sel saja: mungkin dipisah tab, "|" atau dua spasi
+        if (sel.length === 1 && /\t|\||\s{2,}/.test(sel[0].s)) hasil.push(sel[0].s.split(/\t|\||\s{2,}/).map(x => ({ x: -1, s: x.trim() })).filter(c => c.s));
+        else hasil.push(sel);
+      }
+    }
+    // Sel kosong tidak muncul di PDF, jadi tempatkan tiap teks ke kolom judul yang posisinya paling dekat di kirinya
+    const norm = c => c.s.toLowerCase();
+    const h = hasil.findIndex(r => r.length > 1 && r.every(c => c.x >= 0) && r.some(c => KOLOM.harga.includes(norm(c))) && r.some(c => KOLOM.nama.includes(norm(c)) || KOLOM.sku.includes(norm(c))));
+    if (h < 0) return hasil.map(r => r.map(c => c.s));
+    const mulai = hasil[h].map(c => c.x);
+    return hasil.map((r, i) => {
+      if (i <= h || r.some(c => c.x < 0)) return r.map(c => c.s);
+      const baris = mulai.map(() => '');
+      for (const c of r) {
+        let k = 0;
+        mulai.forEach((x, j) => { if (x <= c.x + 4) k = j; });
+        baris[k] = (baris[k] ? baris[k] + ' ' : '') + c.s;
+      }
+      return baris;
+    });
+  }
+
+  function petakan(baris) {
+    const norm = v => String(v ?? '').trim().toLowerCase();
+    const cari = (judul, k) => judul.findIndex(j => KOLOM[k].includes(j));
+    const h = baris.slice(0, 20).findIndex(r => {
+      const j = r.map(norm);
+      return (cari(j, 'nama') >= 0 || cari(j, 'sku') >= 0) && cari(j, 'harga') >= 0;
+    });
+    if (h < 0) throw new Error('Judul kolom tidak ditemukan. Butuh minimal kolom Nama Produk (atau SKU) dan Harga di baris judul.');
+    const judul = baris[h].map(norm), c = Object.fromEntries(Object.keys(KOLOM).map(k => [k, cari(judul, k)]));
+    const ambil = (r, k) => c[k] >= 0 ? String(r[c[k]] ?? '').trim() : '';
+    const daftar = dbProduk();
+    const out = [];
+    for (const r of baris.slice(h + 1)) {
+      if (!r.some(x => String(x ?? '').trim())) continue;
+      let sku = ambil(r, 'sku').toUpperCase(), nama = ambil(r, 'nama'), kategori = ambil(r, 'kategori');
+      const cocok = daftar.find(x => sku && String(x.sku).toUpperCase() === sku)
+        || daftar.find(x => nama && [x.nama, namaLengkap(x)].some(t => t.toLowerCase() === nama.toLowerCase()));
+      if (cocok) { sku = sku || cocok.sku; nama = nama || namaLengkap(cocok); kategori = kategori || cocok.kategori || ''; }
+      const harga = angka(r[c.harga]), stokTeks = ambil(r, 'stok'), stok = stokTeks === '' ? null : Math.floor(angka(stokTeks));
+      const salah = !nama ? 'Nama kosong' : !(harga > 0) ? 'Harga kosong atau salah' : stok !== null && !(stok >= 0) ? 'Stok salah' : '';
+      out.push({ sku, nama: nama.slice(0, 80), harga: salah ? 0 : Math.round(harga), stok: stok !== null && stok >= 0 ? stok : null, kategori: kategori.slice(0, 40),
+        deskripsi: ambil(r, 'deskripsi').slice(0, 500), db: !!cocok, salah, pakai: !salah });
+    }
+    return out;
+  }
+
+  function renderMassal() {
+    $('mpMassal').hidden = !massal.length;
+    const ada = new Set(produk.map(p => String(p.sku || '').toUpperCase()).filter(Boolean));
+    // SKU yang sama muncul lebih dari sekali di file: baris terakhir yang dipakai
+    const terakhirDi = new Map();
+    massal.forEach((m, i) => { if (m.pakai && m.sku) terakhirDi.set(m.sku.toUpperCase(), i); });
+    const digantikan = (m, i) => m.pakai && m.sku && terakhirDi.get(m.sku.toUpperCase()) !== i;
+    $('mpMassalBody').innerHTML = massal.map((m, i) => `<tr${m.salah ? ' class="salah"' : ''}>
+      <td class="kiri"><input type="checkbox" data-m="${i}"${m.pakai ? ' checked' : ''}${m.salah ? ' disabled' : ''} aria-label="Simpan ${esc(m.nama)}"></td>
+      <td class="kiri">${esc(m.sku || '–')}</td><td class="kiri">${esc(m.nama || '–')}</td><td class="kiri">${esc(m.kategori || '–')}</td>
+      <td class="kanan">${m.harga ? rp(m.harga) : '–'}</td><td class="kanan">${m.stok === null ? '–' : m.stok}</td>
+      <td class="kiri">${m.salah ? esc(m.salah) : digantikan(m, i) ? 'SKU dobel di file, dipakai baris terakhir' : m.sku && ada.has(m.sku.toUpperCase()) ? 'Perbarui yang ada' : m.db ? 'Baru · cocok Database Produk' : 'Baru'}</td></tr>`).join('');
+    const n = massal.filter((m, i) => m.pakai && !digantikan(m, i)).length;
+    $('mpMassalSimpan').textContent = `Simpan ${n} produk terpilih`;
+    $('mpMassalSimpan').disabled = !n;
+  }
+
+  async function bacaFileMassal(files) {
+    const baru = [];
+    for (const f of files) {
+      const pdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+      if (!pdf && !/\.(xlsx|xls|csv)$/i.test(f.name)) { massalPesan(`"${f.name}" dilewati: pakai .xlsx, .xls, .csv, atau .pdf.`, 'error'); continue; }
+      if (f.size > 10e6) { massalPesan(`"${f.name}" terlalu besar (maksimal 10 MB).`, 'error'); continue; }
+      try {
+        massalPesan(`Membaca ${f.name}…`);
+        const buf = await f.arrayBuffer();
+        baru.push(...petakan(pdf ? await barisPdf(buf) : await barisExcel(buf)));
+      } catch (err) { massalPesan(`${f.name}: ${err.message || 'gagal dibaca.'}`, 'error'); return; }
+    }
+    if (!baru.length) return massalPesan('Tidak ada baris produk yang terbaca.', 'error');
+    massal = [...massal, ...baru];
+    renderMassal();
+    const salah = massal.filter(m => m.salah).length;
+    massalPesan(`${baru.length} baris terbaca${salah ? `, ${salah} bermasalah (tidak ikut disimpan)` : ''}. Periksa tabel lalu tekan Simpan.`, 'sukses');
+  }
+
+  async function simpanMassal() {
+    if (!window.firebase?.apps.length) return massalPesan('Firebase belum disambungkan.', 'error');
+    // SKU kembar dalam satu file: ambil baris terakhir saja
+    const akhir = new Map();
+    massal.forEach((m, i) => { if (m.pakai && !m.salah && m.sku) akhir.set(m.sku.toUpperCase(), i); });
+    const pilih = massal.filter((m, i) => m.pakai && !m.salah && (!m.sku || akhir.get(m.sku.toUpperCase()) === i));
+    if (!pilih.length) return;
+    $('mpMassalSimpan').disabled = true; massalPesan('Menyimpan…');
+    const peta = new Map(produk.filter(p => p.sku).map(p => [String(p.sku).toUpperCase(), p]));
+    let baru = 0, ubah = 0;
+    try {
+      for (let i = 0; i < pilih.length; i += 400) {
+        const b = firebase.firestore().batch();
+        for (const m of pilih.slice(i, i + 400)) {
+          const ada = m.sku ? peta.get(m.sku.toUpperCase()) : null;
+          const isi = { nama: m.nama, sku: m.sku, harga: m.harga, kategori: m.kategori, deskripsi: m.deskripsi };
+          if (m.stok !== null) isi.stok = m.stok;
+          if (ada) { b.set(col().doc(ada.id), isi, { merge: true }); ubah++; }
+          else { b.set(col().doc(), { stok: null, tampil: true, foto: '', ...isi }); baru++; }
+        }
+        await Promise.race([b.commit(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 20000))]);
+      }
+      massal = []; renderMassal();
+      massalPesan(`Selesai: ${baru} produk baru, ${ubah} diperbarui.`, 'sukses');
+      window.poki.toast('Produk massal tersimpan 🎉');
+    } catch (err) {
+      massalPesan(err.code === 'permission-denied' ? 'Gagal: akun ini belum diizinkan mengubah etalase.' : 'Gagal menyimpan. Cek koneksi internet.', 'error');
+      $('mpMassalSimpan').disabled = false;
+    }
+  }
+
+  const drop = $('mpDrop');
+  drop.addEventListener('click', () => $('mpFileMassal').click());
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('mpFileMassal').click(); } });
+  for (const n of ['dragenter', 'dragover']) drop.addEventListener(n, e => { e.preventDefault(); drop.classList.add('isi'); });
+  for (const n of ['dragleave', 'drop']) drop.addEventListener(n, e => { e.preventDefault(); drop.classList.remove('isi'); });
+  drop.addEventListener('drop', e => bacaFileMassal([...e.dataTransfer.files]));
+  $('mpFileMassal').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; bacaFileMassal(f); });
+  $('mpMassalBody').addEventListener('change', e => { const i = e.target.dataset.m; if (i !== undefined) { massal[i].pakai = e.target.checked; renderMassal(); } });
+  $('mpMassalSimpan').addEventListener('click', simpanMassal);
+  $('mpMassalBatal').addEventListener('click', () => { massal = []; renderMassal(); massalPesan(''); });
+
   $('mpGrid').addEventListener('click', async e => {
     const d = e.target.closest('button')?.dataset;
     const p = d && produk.find(x => x.id === (d.edit || d.hapus));
@@ -80,7 +323,7 @@
     }
     $('mpForm').reset();
     edit = p.id; foto = p.foto || '';
-    for (const [id, v] of [['mpNama', p.nama], ['mpHarga', p.harga], ['mpStok', p.stok ?? ''], ['mpKat', p.kategori], ['mpDesk', p.deskripsi]]) $(id).value = v;
+    for (const [id, v] of [['mpNama', p.nama], ['mpSku', p.sku || ''], ['mpHarga', p.harga], ['mpStok', p.stok ?? ''], ['mpKat', p.kategori], ['mpDesk', p.deskripsi]]) $(id).value = v;
     $('mpTampil').checked = p.tampil;
     if (foto) { $('mpPratinjau').src = foto; $('mpPratinjau').hidden = false; }
     $('mpJudul').textContent = 'Edit produk etalase';

@@ -1,6 +1,6 @@
 # Poki Collections — Kalkulator HPP
 
-Menghitung HPP produk impor (makanan & aksesoris anjing), pembagian biaya forwarder, dan saran harga jual. Tanpa server; data tersimpan di browser.
+Menghitung HPP produk impor (makanan & aksesoris anjing), pembagian biaya forwarder, dan saran harga jual. Data usaha disimpan di browser dan otomatis disalin ke Firestore saat login, sehingga HP dan laptop sama.
 
 ## Menjalankan
 - **Laptop (cepat):** ekstrak zip, klik dua kali `index.html`.
@@ -9,14 +9,21 @@ Menghitung HPP produk impor (makanan & aksesoris anjing), pembagian biaya forwar
   - iPhone (Safari): tombol Bagikan → Tambah ke Layar Utama.
   - Setelah pernah dibuka, aplikasi bisa dipakai offline.
 
-Data HP dan laptop tersimpan terpisah (tidak tersinkron).
+## Sinkronisasi Firestore (penting)
+Login memakai Firebase proyek `poki-collections-a0240` (lihat `firebase-config.js`). Username diubah menjadi email semu `username@poki.app`, jadi bukan email Gmail. Pemilik proyek Firebase adalah akun Google yang membuatnya di console.firebase.google.com.
+Sebelumnya hanya akun, absensi, gaji, surat, dan etalase yang ada di Firestore. Kalkulator, Rules, Data Barang, PO, Database Produk, Retur, Penjualan, Scan Barang, dan Profil usaha hanya di localStorage tiap browser, itu sebabnya HP dan laptop berbeda.
+Sekarang `sinkron.js` menyalin data itu ke koleksi `bisnis`:
+- Login pertama di perangkat yang sudah berisi data: data perangkat dan cloud digabung berdasarkan id (tidak ada yang hilang). Rules atau Profil usaha yang berbeda akan ditanyakan.
+- Setelah itu tiap perubahan naik ke cloud dalam ±1 detik dan muncul di perangkat lain tanpa muat ulang. Bila dua perangkat mengubah data yang sama bersamaan, yang terakhir menyimpan menang.
+- **Publish `firestore.rules` terbaru** di Firebase Console (Firestore → Rules), ada aturan baru untuk `bisnis`. Tanpa itu status di Admin → Profil & Backup akan menampilkan "Ditolak Firestore".
+- Tidak ikut disinkron: draf isian Kalkulator dan file PDF di Data PDF (tetap di perangkat).
 
 ## Menu
 Di PC, menu berada di bar atas. Di HP, sidebar kanan dibuka lewat tombol **Menu** di header.
 
 - **Management**
-  - **Kalkulator**: hitung HPP dan harga jual. Barang bisa diambil dari Database Produk (**+ Dari Database**) atau disimpan ke sana (**Simpan ke Database**).
-  - **Rules**: biaya TikTok, Shopee, dan jual langsung.
+  - **Kalkulator**: hitung HPP dan harga jual. Kartu **Rincian perhitungan** di bawah Daftar barang menunjukkan setiap langkah dengan angka kasus Anda (angka tebal = isian Anda). Barang bisa diambil dari Database Produk (**+ Dari Database**) atau disimpan ke sana (**Simpan ke Database**).
+  - **Rules**: biaya TikTok, Shopee, Lazada, dan jual langsung. Tanpa pilihan cashback/non-cashback: satu tarif pengiriman per berat. Angka awal Lazada hanya perkiraan, samakan dengan Seller Center Lazada Anda.
   - **Data Barang**: satu kali "Simpan" menjadi satu grup. Dari sini bisa langsung **Buat PO** atau **Packing**.
   - **Pembuatan PO**: ambil barang dari grup (atau isi manual), isi supplier, harga satuan boleh diubah, lalu simpan, cetak/PDF, CSV, edit, hapus. Nomor otomatis `PO-Supplier-YYYYMMDD0001`.
 - **Retur → Scan Retur**: catat resi retur dengan kamera (perlu alamat https), scanner USB/Bluetooth, atau ketik manual. Resi ganda ditolak. Data ikut dalam backup.
@@ -25,11 +32,12 @@ Di PC, menu berada di bar atas. Di HP, sidebar kanan dibuka lewat tombol **Menu*
 - **Admin → Penjualan**: selain input manual, ada kotak upload Excel (pilih Shopee, TikTok, atau Lazada, lalu tarik file). Resi yang sudah ada dilewati.
 - **Packing → Scan Barang**: scan langsung tersimpan tanpa dicocokkan. Resi yang ada di Penjualan berwarna hijau, yang belum ada tetap polos.
 - **Packing**: packing list per grup. Dus diberi nomor berurutan, dus terakhir berisi sisa pcs, lengkap dengan volume dan berat produk.
+- **Admin → Marketplace**: tambah produk etalase dengan SKU. Ketik nama atau SKU, saran muncul dari Database Produk. Untuk banyak produk sekaligus, tarik file Excel (.xlsx/.xls/.csv) atau PDF tabel ke kotak Tambah massal, periksa pratinjau, lalu simpan. SKU yang sama diperbarui, bukan digandakan.
 - **Database Produk**: daftar produk tetap (SKU otomatis `MAINAJGBLN-000001`: 3 angka varian + 3 angka warna, 001 = Random; kategori, supplier, harga, isi dus, dimensi, berat).
 
 Grup yang disimpan dengan versi lama belum punya data harga, isi dus, dimensi, dan berat. PO tetap bisa dibuat (harga diisi manual), tetapi Packing meminta grup dihitung ulang dan disimpan lagi.
 
-Semua data (grup, PO, produk, rules, profil) tersimpan di browser per perangkat. Gunakan **Admin → Unduh backup** untuk memindahkan atau mengamankannya.
+Data tersimpan di browser dan disalin ke Firestore. **Admin → Unduh backup** tetap berguna sebagai cadangan.
 
 ## Rumus
     Jumlah dus      = bulatkan ke atas (qty / isi per dus)
@@ -42,17 +50,15 @@ Semua data (grup, PO, produk, rules, profil) tersimpan di browser per perangkat.
                       dibulatkan ke atas (kelipatan Rp100, atau Rp500 mulai Rp10.000)
 
 ## Rincian beban per marketplace (di Hasil HPP)
-Tiap produk menampilkan harga jual TikTok, Shopee, dan Jual langsung beserta rinciannya.
+Tiap produk menampilkan harga jual TikTok, Shopee, Lazada, dan Jual langsung beserta rinciannya.
 Semua angka diatur di menu **Rules** (satu tab per marketplace).
 
-    Biaya persen (TikTok/Shopee) = admin + ongkir + affiliasi + growth/layanan + PPh 22   (% dari harga jual)
-    Biaya tetap                  = kemasan + pengiriman per berat
-    Pengiriman                   = tarif tabel berat (0–1, 1–2, … 5 kg) sesuai berat per pcs,
-                                   kolom Cashback atau Non Cashback mengikuti toko yang dipilih
+    Biaya persen (TikTok/Shopee/Lazada) = admin + ongkir + affiliasi + growth/layanan + PPh 22   (% dari harga jual)
+    Biaya tetap                         = kemasan + pengiriman per berat
+    Pengiriman                          = tarif tabel berat (0–1, 1–2, … 5 kg) sesuai berat per pcs
     Jual langsung                = biaya lain (%) + kemasan
     Uang dapat/pcs               = harga jual − semua beban − HPP
 
-Daftar toko (dengan centang Cashback) diisi di Rules, lalu dipilih di Kalkulator bagian 3.
 Berat per pcs (kg) diisi pada tiap barang. Berat di atas 5 kg memakai tarif baris terakhir.
 
 ## Contoh (forwarder Rp6.000.000)

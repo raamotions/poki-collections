@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body class="terkunci">
   <div id="login">
@@ -92,6 +92,13 @@
           <button type="button" id="btnTambah" class="btn btn-primary btn-block">+ Tambah barang</button>
         </section>
 
+        <section class="card" id="rincianCard" aria-live="polite">
+          <h2>Rincian perhitungan</h2>
+          <p class="hint">Cara membaca: angka <b>tebal</b> = isian Anda di kasus ini. Angka berwarna = hasil hitungan atau tarif dari menu Rules.</p>
+          <p id="rcPesan" class="notice"></p>
+          <div id="rincian"></div>
+        </section>
+
         <section class="card">
           <h2>3. Marketplace</h2>
           <div class="grid">
@@ -99,7 +106,7 @@
               <input id="uangDapat" class="uang" inputmode="decimal" placeholder="Rp 5.000">
             </label>
           </div>
-          <p class="hint">Harga jual dihitung mundur: HPP + uang dapat + semua beban marketplace. Persentase biaya, kemasan, tarif pengiriman per berat, dan daftar toko diatur di menu Rules.</p>
+          <p class="hint">Harga jual dihitung mundur: HPP + uang dapat + semua beban marketplace. Persentase biaya, kemasan, tarif pengiriman per berat diatur di menu Rules (TikTok, Shopee, Lazada, Jual Langsung).</p>
         </section>
 
         <section class="card" aria-live="polite">
@@ -132,6 +139,7 @@
           <div class="mp-tabs">
             <button type="button" class="btn mp" data-mp="tiktok" aria-pressed="true">TikTok</button>
             <button type="button" class="btn mp" data-mp="shopee" aria-pressed="false">Shopee</button>
+            <button type="button" class="btn mp" data-mp="lazada" aria-pressed="false">Lazada</button>
             <button type="button" class="btn mp" data-mp="langsung" aria-pressed="false">Jual Langsung</button>
           </div>
           <div id="rulesBody"></div>
@@ -250,8 +258,10 @@
         <section class="card">
           <h2>Backup &amp; data</h2>
           <p id="adInfo" class="notice"></p>
-          <p class="hint">Data hanya tersimpan di browser perangkat ini. Unduh backup secara berkala, lalu pulihkan di HP atau laptop lain.</p>
+          <p id="adSinkron" class="notice">Belum masuk. Data hanya tersimpan di perangkat ini.</p>
+          <p class="hint">Setelah login, data usaha otomatis disalin ke Firestore dan muncul sama di HP dan laptop. Backup tetap berguna sebagai cadangan.</p>
           <div class="actions">
+            <button type="button" id="btnSinkron" class="btn btn-primary">Sinkronkan sekarang</button>
             <button type="button" id="btnBackup" class="btn btn-primary">Unduh backup (JSON)</button>
             <button type="button" id="btnRestore" class="btn btn-ghost">Pulihkan dari file</button>
             <button type="button" id="btnHapusSemua" class="btn btn-danger">Hapus semua data</button>
@@ -396,7 +406,12 @@
         <form id="mpForm" class="card">
           <h2 id="mpJudul">Tambah produk etalase</h2>
           <div class="grid">
-            <label class="wide">Nama produk <input id="mpNama" required maxlength="80"></label>
+            <label>SKU
+              <span class="saran-wrap"><input id="mpSku" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ketik SKU" role="combobox" aria-autocomplete="list" aria-controls="mpSaranSku" aria-expanded="false"><ul id="mpSaranSku" class="saran" role="listbox" hidden></ul></span>
+            </label>
+            <label class="wide">Nama produk atau SKU
+              <span class="saran-wrap"><input id="mpNama" required maxlength="80" autocomplete="off" placeholder="ketik nama produk" role="combobox" aria-autocomplete="list" aria-controls="mpSaranNama" aria-expanded="false"><ul id="mpSaranNama" class="saran" role="listbox" hidden></ul></span>
+            </label>
             <label>Harga (Rp) <input id="mpHarga" inputmode="numeric" required></label>
             <label>Stok <input id="mpStok" inputmode="numeric"></label>
             <label class="wide">Kategori <input id="mpKat" maxlength="40"></label>
@@ -407,6 +422,20 @@
           <label class="cb"><input id="mpTampil" type="checkbox" checked> Tampilkan di etalase</label>
           <p id="mpPesan" class="notice" role="status"></p>
           <div class="actions"><button type="submit" id="mpSimpan" class="btn btn-primary">Simpan produk</button><button type="reset" class="btn btn-ghost">Kosongkan</button></div>
+
+          <h3 class="rh">Tambah massal</h3>
+          <div id="mpDrop" class="dropzone" tabindex="0" role="button" aria-label="Tarik file Excel atau PDF ke sini, atau klik untuk memilih">
+            <b>Tarik file Excel atau PDF ke sini</b><br><small>atau klik untuk memilih (.xlsx, .xls, .csv, .pdf)</small>
+          </div>
+          <input id="mpFileMassal" type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf" multiple hidden>
+          <p class="hint">Judul kolom yang dikenali: <b>SKU</b>, <b>Nama Produk</b>, <b>Harga</b>, <b>Stok</b>, <b>Kategori</b>, <b>Deskripsi</b>. Minimal ada Nama atau SKU, dan Harga. Nama dan kategori yang kosong diisi dari Database Produk berdasarkan SKU. SKU yang sudah ada di etalase diperbarui, bukan digandakan. PDF harus berupa tabel bertulisan (bukan hasil scan).</p>
+          <div id="mpMassal" hidden>
+            <div class="table-wrap"><table>
+              <thead><tr><th class="kiri">Simpan</th><th class="kiri">SKU</th><th class="kiri">Nama</th><th class="kiri">Kategori</th><th class="kanan">Harga</th><th class="kanan">Stok</th><th class="kiri">Status</th></tr></thead>
+              <tbody id="mpMassalBody"></tbody>
+            </table></div>
+            <div class="actions"><button type="button" id="mpMassalSimpan" class="btn btn-primary">Simpan produk terpilih</button><button type="button" id="mpMassalBatal" class="btn btn-ghost">Batal</button></div>
+          </div>
         </form>
         <div id="mpGrid" class="etalase"></div>
       </div>
@@ -458,7 +487,7 @@
     </aside>
   </div>
 
-  <footer class="wrap">Data tersimpan hanya di perangkat ini · Poki Collections</footer>
+  <footer class="wrap">Data usaha disalin ke Firestore setelah login · Poki Collections</footer>
 
   <div id="sbBackdrop" class="sb-backdrop" hidden></div>
   <div id="toast" class="toast" role="status" hidden></div>
@@ -495,12 +524,13 @@
     </fieldset>
   </template>
 
-  <script src="script.js?v=20"></script>
-  <script src="firebase-config.js?v=20"></script>
-  <script src="auth.js?v=20"></script>
-  <script src="toko.js?v=20"></script>
-  <script src="surat.js?v=20"></script>
-  <script src="karyawan.js?v=20"></script>
-  <script src="profil.js?v=20"></script>
+  <script src="script.js?v=21"></script>
+  <script src="firebase-config.js?v=21"></script>
+  <script src="auth.js?v=21"></script>
+  <script src="sinkron.js?v=21"></script>
+  <script src="toko.js?v=21"></script>
+  <script src="surat.js?v=21"></script>
+  <script src="karyawan.js?v=21"></script>
+  <script src="profil.js?v=21"></script>
 </body>
 </html>

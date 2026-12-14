@@ -78,7 +78,21 @@ th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
 summary{cursor:pointer;font-weight:700}
 summary small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
 /* rincian beban per marketplace */
-.channels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rc-umum{border:1.5px solid var(--line);border-radius:14px;padding:6px 12px;background:#fffaf4;margin-bottom:12px}
+.rc-barang{border:1.5px solid var(--line);border-radius:14px;padding:0 12px 8px;margin-bottom:10px;background:#fff}
+.rc-barang>summary{cursor:pointer;padding:11px 0;font-weight:800}
+.rc-barang>summary small{display:block;font-weight:600;color:var(--muted);font-size:.78rem}
+.rc-bagian{margin:12px 0 4px;font-weight:800;color:var(--orange-dark);font-size:.9rem}
+.rc-bagian small{font-weight:600;color:var(--muted)}
+.rc-step{padding:7px 0;border-bottom:1px dotted var(--line);font-size:.86rem;overflow-wrap:anywhere}
+.rc-t{font-weight:800}
+.rc-f{color:var(--muted);font-size:.78rem}
+.rc-s{margin-top:2px}
+.rc-s b{font-weight:800;color:var(--ink);background:#fff3c4;border-radius:4px;padding:0 3px}
+.rc-h{color:var(--orange-dark);font-weight:600}
+.rc-kanal{border:1px solid var(--line);border-radius:10px;padding:0 10px 4px;margin:6px 0;background:#fffdfa}
+.rc-kanal>summary{cursor:pointer;padding:8px 0;font-weight:800;display:flex;justify-content:space-between;gap:8px}
+.channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .kanal{border:1.5px solid var(--line);border-radius:14px;padding:12px;background:#fffdfa;min-width:0}
 .kanal h4{margin:0;font-size:.95rem;color:var(--orange-dark)}
 .kanal h4 small{display:block;font-weight:600;color:var(--muted);font-size:.72rem}
@@ -103,7 +117,7 @@ summary small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
 .rgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .rgrid label{font-size:.75rem}
 .rgrid input,.rkirim input,.rtoko>input{padding:12px 14px;border-radius:14px;background:#fff}
-.rkirim{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);gap:10px 12px;align-items:center}
+.rkirim{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px 12px;align-items:center}
 .rkirim .th{font-weight:800}
 .rkirim .bt{font-size:.9rem}
 .rtoko{display:flex;gap:10px;align-items:center;margin-bottom:10px}
@@ -312,3 +326,12 @@ body.pelanggan #view-profil:not([hidden]){display:block!important}
 .dropzone small{color:var(--muted)}
 .scan-polos{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
 .sb-baris{display:flex;justify-content:space-between;align-items:center;gap:8px}
+/* ===== Saran produk & tambah massal (Marketplace) ===== */
+.saran-wrap{position:relative;display:block}
+.saran{position:absolute;z-index:20;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:#fff;border:1.5px solid var(--line);border-radius:14px;box-shadow:0 10px 24px #f9731633;max-height:260px;overflow:auto}
+.saran li{padding:8px 10px;border-radius:10px;cursor:pointer;font-size:.9rem;font-weight:600}
+.saran li b{color:var(--orange-dark);margin-right:6px}
+.saran li small{display:block;color:var(--muted);font-weight:600}
+.saran li:hover,.saran li.aktif{background:var(--peach)}
+#mpMassal tr.salah td{color:var(--red);background:#fef2f2}
+#mpDrop{margin:6px 0 10px}

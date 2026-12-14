@@ -59,6 +59,15 @@ service cloud.firestore {
     match /fingerPin/{pin} {
       allow read, write: if request.auth != null && bos();
     }
+    // Data usaha (Kalkulator, Rules, Data Barang, PO, Database Produk, Retur, Penjualan, Scan, Profil usaha) disalin ke sini
+    function menuUsaha() { return ['hitung', 'rules', 'data', 'po', 'scan', 'pkscan', 'packing', 'db', 'jual', 'admin']; }
+    function stafUsaha() {
+      return akun().role in ['Admin', 'Packing', 'Gudang'] && akun().get('aktif', true)
+        && (akun().get('menu', null) == null || akun().menu.hasAny(menuUsaha()));
+    }
+    match /bisnis/{id} {
+      allow read, write: if request.auth != null && (bos() || stafUsaha());
+    }
     match /etalase/{id} {
       allow read: if request.auth != null;
       // Owner langsung boleh; Admin harus diberi field disetujui = true lewat Console
