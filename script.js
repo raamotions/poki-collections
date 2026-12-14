@@ -270,6 +270,7 @@ if (typeof document !== 'undefined') {
     $('pesan').textContent = salah;
     $('hasil').hidden = !!salah;
     $('rcPesan').textContent = salah ? `Rincian muncul setelah data lengkap. ${salah}` : '';
+    document.querySelectorAll('.btn-info').forEach(b => b.classList.toggle('kosong', !!salah));
     if (salah) { terakhir = null; $('rincian').innerHTML = ''; return; }
 
     const h = hitung(barang, opsi);
@@ -295,28 +296,6 @@ if (typeof document !== 'undefined') {
     `<div class="rc-f">${rumus}</div><div class="rc-s">${isi}${hasil ? ` = ${hasil}` : ''}</div></div>`;
   const tingkatBerat = kg => Math.min(BERAT.length - 1, Math.max(0, Math.ceil(kg - 1e-9) - 1));
 
-  function rincianKanal(k, nama, r, opsi, j) {
-    const a = aturan(k, r.berat);
-    const pct = a.persen.reduce((s, [, v]) => s + v, 0), tetap = a.tetap.reduce((s, [, v]) => s + v, 0);
-    const mentah = (r.hpp + opsi.dapat + tetap) / (1 - pct / 100);
-    const kelipatan = mentah >= 10000 ? 500 : 100;
-    const baris = [];
-    baris.push(langkah('Biaya persen', 'jumlahkan semua persen dari Rules',
-      a.persen.map(([l, v]) => `${l} ${H(num(v, 2) + '%')}`).join(' + '), H(num(pct, 2) + '%')));
-    baris.push(langkah('Biaya tetap', 'kemasan + pengiriman (tarif sesuai berat per pcs)',
-      a.tetap.map(([l, v]) => l === 'Pengiriman'
-        ? `Pengiriman ${H(rp(v))} <small>(berat ${B(num(r.berat, 2))} kg → baris ${BERAT[tingkatBerat(r.berat)]}${r.berat > BERAT.length ? ', di atas tabel: baris terakhir' : ''})</small>`
-        : `${l} ${H(rp(v))}`).join(' + '), H(rp(tetap))));
-    baris.push(langkah('Harga sebelum dibulatkan', '(HPP + uang dapat + biaya tetap) ÷ (1 − biaya persen)',
-      `(${H(rp(r.hpp))} + ${B(rp(opsi.dapat))} + ${H(rp(tetap))}) ÷ (1 − ${H(num(pct, 2) + '%')})`, H(rp2(mentah))));
-    baris.push(langkah('Harga jual', `dibulatkan ke atas, kelipatan Rp${num(kelipatan)}`, `⌈${H(rp2(mentah))} ÷ ${num(kelipatan)}⌉ × ${num(kelipatan)}`, H(rp(j.harga))));
-    baris.push(langkah('Beban dalam rupiah', 'harga jual × persen, ditambah biaya tetap',
-      j.rincian.filter(([, v]) => v > 0).map(([l, v, p]) => p != null ? `${l}: ${H(rp(j.harga))} × ${H(num(p, 2) + '%')} = ${H(rp(v))}` : `${l}: ${H(rp(v))}`).join('<br>'),
-      `total beban ${H(rp(j.potongan))}`));
-    baris.push(langkah('Uang dapat per pcs', 'harga jual − total beban − HPP', `${H(rp(j.harga))} − ${H(rp(j.potongan))} − ${H(rp(r.hpp))}`, H(rp(j.dapat))));
-    return `<details class="rc-kanal"><summary>${nama} <span class="rc-h">${rp(j.harga)}</span></summary>${baris.join('')}</details>`;
-  }
-
   function rincianBarang(r, opsi, h, terbukaAwal) {
     const cny = opsi.mataUang === 'CNY', key = `${r.no}::${r.nama}`;
     const mulai = h.rows.length > 1 ? 'total semua barang' : 'barang ini';
@@ -338,13 +317,18 @@ if (typeof document !== 'undefined') {
     s.push(langkah('9. Total HPP', 'modal barang + forwarder barang', `${H(rp(r.modal))} + ${H(rp(r.ongkir))}`, H(rp(r.totalHpp))));
     s.push(langkah('10. HPP per pcs', 'total HPP ÷ jumlah pesan (sama dengan harga beli + forwarder per pcs)',
       `${H(rp(r.totalHpp))} ÷ ${B(num(r.qty))} &nbsp;|&nbsp; ${H(rp2(r.hargaRp))} + ${H(rp2(r.ongkir / r.qty))}`, H(rp(r.hpp))));
-    const kanal = MP.map(([k, nama], i) => rincianKanal(k, nama, r, opsi, r.jual[i])).join('');
     return `<details class="rc-barang" data-rc="${esc(key)}"${terbukaAwal ? ' open' : ''}>
       <summary>${esc(r.nama)} <small>${esc(r.kategori)} · HPP per pcs ${H(rp(r.hpp))}</small></summary>
-      <div class="rc-bagian">Langkah menghitung HPP</div>${s.join('')}
-      <div class="rc-bagian">Harga jual per marketplace <small>(uang dapat target ${B(rp(opsi.dapat))} per pcs)</small></div>${kanal}
+      ${s.join('')}
     </details>`;
   }
+
+  document.querySelectorAll('.btn-info').forEach(b => b.addEventListener('click', () => {
+    $('rcDialog').showModal();
+    $('rcIsi').scrollTop = 0;
+  }));
+  $('rcTutup').addEventListener('click', () => $('rcDialog').close());
+  $('rcDialog').addEventListener('click', e => { if (e.target === $('rcDialog')) $('rcDialog').close(); });
 
   function renderRincian(h, opsi) {
     const buka = new Map([...$('rincian').querySelectorAll('[data-rc]')].map(d => [d.dataset.rc, d.open]));

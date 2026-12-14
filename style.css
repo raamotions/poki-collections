@@ -335,3 +335,47 @@ body.pelanggan #view-profil:not([hidden]){display:block!important}
 .saran li:hover,.saran li.aktif{background:var(--peach)}
 #mpMassal tr.salah td{color:var(--red);background:#fef2f2}
 #mpDrop{margin:6px 0 10px}
+
+/* ===== Tombol seragam & rapi (HP dan PC) ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 20px;font-size:.92rem;line-height:1.2;text-align:center;white-space:nowrap;flex:none}
+.btn-small{min-height:32px;padding:0 13px;font-size:.8rem}
+.btn-block{display:flex;width:100%}
+.btn.mp{min-height:40px;padding:0 20px}
+.actions{align-items:center}
+.actions .btn{flex:0 1 auto}
+.row{align-items:stretch}
+.row .btn{min-height:0;min-width:44px;padding:0 14px;font-size:1.1rem}
+.db-pick{align-items:center}
+.db-pick .btn{min-height:46px}
+.card-head .btn,.item-head .btn{min-height:34px;padding:0 14px;font-size:.84rem}
+.item-head .btn-small{min-height:30px;padding:0 11px;font-size:.76rem}
+td .btn{min-height:30px;padding:0 11px;font-size:.78rem;vertical-align:middle}
+#loginForm .btn-primary{padding:0 18px;min-height:46px}
+.btn-info{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:6px;vertical-align:middle;border:0;border-radius:50%;background:var(--peach);color:var(--orange-dark);font:inherit;font-size:.78rem;font-weight:800;line-height:1;cursor:pointer;padding:0}
+.btn-info:hover{background:var(--orange-dark);color:#fff}
+.btn-info.kosong{opacity:.55}
+.btn-tutup{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:var(--peach);color:var(--orange-dark);font:inherit;font-weight:800;cursor:pointer}
+.rc-dialog{width:min(760px,96vw);max-height:90vh;padding:0;border:0;border-radius:28px;box-shadow:0 20px 50px #3b1f0e40;color:var(--ink);overflow:hidden}
+.rc-dialog[open]{display:flex;flex-direction:column}
+.rc-dialog::backdrop{background:#3b1f0e80;backdrop-filter:blur(3px)}
+.rc-kepala{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);background:#fffaf4}
+.rc-kepala h2{margin:0}
+.rc-isi{overflow:auto;padding:4px 18px 18px;overscroll-behavior:contain}
+@media (max-width:760px){
+  .hero-actions{margin-left:0;width:100%}
+  .hero-actions .chip{flex:1;min-width:0}
+  .hero-actions .btn{min-height:44px}
+  #btnInstall{margin-left:0}
+}
+@media (max-width:480px){
+  .actions .btn{flex:1 1 100%}
+  .actions .btn-block{flex-basis:100%}
+  .rc-dialog{border-radius:22px}
+  .rc-kepala,.rc-isi{padding-left:14px;padding-right:14px}
+}
+.db-pick select{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.db-pick .btn{padding:0 16px}
+@media (max-width:480px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stat b{font-size:.98rem;overflow-wrap:anywhere}
+}

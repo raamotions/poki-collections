@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body class="terkunci">
   <div id="login">
@@ -81,22 +81,15 @@
 
         <section class="card">
           <div class="card-head">
-            <h2>2. Daftar barang</h2>
+            <h2>2. Daftar barang <button type="button" class="btn-info" aria-label="Lihat rincian perhitungan" title="Rincian perhitungan">?</button></h2>
             <button type="button" id="btnContoh" class="btn btn-ghost">Isi contoh</button>
           </div>
           <div class="db-pick">
             <select id="dbPilih" aria-label="Pilih produk dari Database Produk"></select>
-            <button type="button" id="btnDariDb" class="btn btn-ghost">+ Dari Database</button>
+            <button type="button" id="btnDariDb" class="btn btn-ghost">+ Database</button>
           </div>
           <div id="daftar"></div>
           <button type="button" id="btnTambah" class="btn btn-primary btn-block">+ Tambah barang</button>
-        </section>
-
-        <section class="card" id="rincianCard" aria-live="polite">
-          <h2>Rincian perhitungan</h2>
-          <p class="hint">Cara membaca: angka <b>tebal</b> = isian Anda di kasus ini. Angka berwarna = hasil hitungan atau tarif dari menu Rules.</p>
-          <p id="rcPesan" class="notice"></p>
-          <div id="rincian"></div>
         </section>
 
         <section class="card">
@@ -110,7 +103,7 @@
         </section>
 
         <section class="card" aria-live="polite">
-          <h2>4. Hasil HPP</h2>
+          <h2>4. Hasil HPP <button type="button" class="btn-info" aria-label="Lihat rincian perhitungan" title="Rincian perhitungan">?</button></h2>
           <p id="pesan" class="notice"></p>
           <div id="hasil" hidden>
             <div class="stats" id="ringkasan"></div>
@@ -524,13 +517,21 @@
     </fieldset>
   </template>
 
-  <script src="script.js?v=21"></script>
-  <script src="firebase-config.js?v=21"></script>
-  <script src="auth.js?v=21"></script>
-  <script src="sinkron.js?v=21"></script>
-  <script src="toko.js?v=21"></script>
-  <script src="surat.js?v=21"></script>
-  <script src="karyawan.js?v=21"></script>
-  <script src="profil.js?v=21"></script>
+  <dialog id="rcDialog" class="rc-dialog" aria-labelledby="rcJudul">
+    <div class="rc-kepala"><h2 id="rcJudul">Rincian perhitungan</h2><button type="button" id="rcTutup" class="btn-tutup" aria-label="Tutup">✕</button></div>
+    <div id="rcIsi" class="rc-isi">
+      <p class="hint">Cara membaca: angka <b>tebal</b> = isian Anda di kasus ini. Angka berwarna = hasil hitungan atau tarif dari menu Rules.</p>
+      <p id="rcPesan" class="notice"></p>
+      <div id="rincian"></div>
+    </div>
+  </dialog>
+  <script src="script.js?v=22"></script>
+  <script src="firebase-config.js?v=22"></script>
+  <script src="auth.js?v=22"></script>
+  <script src="sinkron.js?v=22"></script>
+  <script src="toko.js?v=22"></script>
+  <script src="surat.js?v=22"></script>
+  <script src="karyawan.js?v=22"></script>
+  <script src="profil.js?v=22"></script>
 </body>
 </html>
