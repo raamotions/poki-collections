@@ -607,7 +607,7 @@ if (typeof document !== 'undefined') {
       else if (aktif) subTampil(btn, id, true);
     }
     kameraStop();
-    ({ hitung: perbarui, data: renderData, po: () => { poSegarkan(); ssSegarkan(); }, packing: pkSegarkan, db: dbSegarkan, admin: adSegarkan, scan: rtRender, jual: jlSegarkan, pkscan: sbRender })[v]?.();
+    ({ hitung: perbarui, data: renderData, po: () => { poSegarkan(); ssSegarkan(); }, packing: () => { pkSegarkan(); pfRender(); }, db: dbSegarkan, admin: adSegarkan, scan: rtRender, jual: jlSegarkan, pkscan: sbRender })[v]?.();
     menuTampil(false);
     window.scrollTo(0, 0);
   }
@@ -836,16 +836,51 @@ if (typeof document !== 'undefined') {
     const daftar = db.filter(x => !q || `${x.sku} ${x.nama} ${x.kategori} ${x.supplier}`.toLowerCase().includes(q));
     $('dbJumlah').textContent = db.length ? (q ? `${daftar.length} / ${db.length}` : String(db.length)) : '';
     $('dbBody').innerHTML = daftar.length ? daftar.map(x => `<tr>
-      <td class="kiri"><button type="button" class="sku-salin" data-sku="${esc(x.sku)}" title="Klik untuk menyalin">${esc(x.sku)} ⧉</button></td><td class="kiri">${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))}</td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${esc(x.supplier || '–')}</td>
+      <td class="kiri"><button type="button" class="sku-salin" data-sku="${esc(x.sku)}" title="Klik untuk menyalin">${esc(x.sku)} ⧉</button></td><td class="kiri">${kodeSku(x.sku)}</td><td class="kiri">${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))}</td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${esc(x.supplier || '–')}</td>
       <td class="kanan">${x.harga > 0 ? uangMata(x.harga, x.mata) : '–'}</td>
       <td class="kanan">${x.isi > 0 ? num(x.isi) : '–'}</td>
       <td class="kanan">${x.p > 0 && x.l > 0 && x.t > 0 ? `${num(x.p, 2)} × ${num(x.l, 2)} × ${num(x.t, 2)}` : '–'}</td>
       <td class="kanan">${x.berat > 0 ? num(x.berat, 3) + ' kg' : '–'}</td>
       <td class="kanan"><button type="button" class="btn btn-primary btn-small" data-aksi="db-calc" data-id="${esc(x.id)}">Ke Kalkulator</button>
+        <button type="button" class="btn btn-ghost btn-small" data-aksi="db-label" data-id="${esc(x.id)}">Label</button>
         <button type="button" class="btn btn-ghost btn-small" data-aksi="db-edit" data-id="${esc(x.id)}">Edit</button>
         <button type="button" class="btn btn-danger btn-small" data-aksi="db-hapus" data-id="${esc(x.id)}">Hapus</button></td></tr>`).join('')
-      : `<tr><td colspan="9" class="kiri notice">${db.length ? 'Tidak ada yang cocok.' : 'Belum ada produk. Isi formulir di atas atau pakai "Simpan ke Database" di Kalkulator.'}</td></tr>`;
+      : `<tr><td colspan="10" class="kiri notice">${db.length ? 'Tidak ada yang cocok.' : 'Belum ada produk. Isi formulir di atas atau pakai "Simpan ke Database" di Kalkulator.'}</td></tr>`;
   }
+
+  /* ---------- Barcode (Code 128) dan QR untuk SKU ---------- */
+  const kodeCache = new Map();
+  function svgBarcode(sku) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    try { JsBarcode(svg, String(sku), { format: 'CODE128', displayValue: false, margin: 0, height: 40, width: 2 }); } catch (e) { return ''; }
+    const w = svg.getAttribute('width') || '100', h = svg.getAttribute('height') || '40';
+    if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${parseFloat(w)} ${parseFloat(h)}`);
+    // panjang selalu sama untuk semua SKU: batang direntangkan merata ke lebar tetap
+    ['width', 'height', 'style'].forEach(a => svg.removeAttribute(a));
+    svg.setAttribute('preserveAspectRatio', 'none');
+    return svg.outerHTML;
+  }
+  function svgQr(sku) {
+    try { const q = qrcode(0, 'M'); q.addData(String(sku)); q.make(); return q.createSvgTag({ cellSize: 4, margin: 16, scalable: true }); } catch (e) { return ''; }
+  }
+  function kodeSku(sku) {
+    if (!sku) return '–';
+    if (!kodeCache.has(sku)) kodeCache.set(sku, { bc: svgBarcode(sku), qr: svgQr(sku) });
+    const k = kodeCache.get(sku);
+    return `<div class="kode"><span class="kode-bc" role="img" aria-label="Barcode ${esc(sku)}">${k.bc}</span><span class="kode-qr" role="img" aria-label="QR ${esc(sku)}">${k.qr}</span></div>`;
+  }
+  function cetakLabel(daftar) {
+    const ada = daftar.filter(x => x.sku);
+    if (!ada.length) return toast('Belum ada produk dengan SKU.');
+    cetakArea(`<div class="label-grid">${ada.map(x => {
+      const k = kodeSku(x.sku);
+      return `<div class="label">${k}<b>${esc(x.sku)}</b><small>${esc([x.nama, x.varian, x.warna && x.warna !== 'Random' ? x.warna : ''].filter(Boolean).join(' '))}</small></div>`;
+    }).join('')}</div>`);
+  }
+  $('btnDbLabel').addEventListener('click', () => {
+    const q = $('dbCari').value.trim().toLowerCase();
+    cetakLabel(db.filter(x => !q || `${x.sku} ${x.nama} ${x.kategori} ${x.supplier}`.toLowerCase().includes(q)));
+  });
 
   function dbSegarkan() { isiDbSel(); dbRender(); }
 
@@ -867,6 +902,7 @@ if (typeof document !== 'undefined') {
     const x = db.find(d => String(d.id) === b.dataset.id);
     if (!x) return;
     if (b.dataset.aksi === 'db-calc') dbKeKalkulator(x.id);
+    else if (b.dataset.aksi === 'db-label') cetakLabel([x]);
     else if (b.dataset.aksi === 'db-edit') { dbIsiForm(x); window.scrollTo(0, 0); }
     else if (b.dataset.aksi === 'db-hapus' && await popTanya(`Hapus "${x.nama}" dari Database Produk?`)) {
       db = db.filter(d => d !== x);
@@ -1555,7 +1591,7 @@ if (typeof document !== 'undefined') {
 
   /* ================= Upload data penjualan (Excel) ================= */
 
-  const PLATFORM = { shopee: 'Shopee', tiktok: 'TikTok', lazada: 'Lazada' };
+  const PLATFORM = { shopee: 'Shopee', tiktok: 'TikTok', lazada: 'Lazada', reseller: 'Reseller' };
   // Pembaca file Excel per platform. Diisi setelah format datanya diketahui:
   // PEMBACA.shopee = (buffer, namaFile) => [{ resi, tanggal: 'YYYY-MM-DD', pembeli, items: [{ sku, nama, qty }] }]
   const PEMBACA = {};
@@ -1596,10 +1632,10 @@ if (typeof document !== 'undefined') {
     }
     return [...peta.values()];
   }
-  PEMBACA.shopee = PEMBACA.tiktok = PEMBACA.lazada = bacaExcel;
+  PEMBACA.shopee = PEMBACA.tiktok = PEMBACA.lazada = PEMBACA.reseller = bacaExcel;
   let upAsal = '';
 
-  const upPesan = (t, jenis = '') => { $('upPesan').textContent = t; $('upPesan').className = 'notice ' + jenis; };
+  const upPesan = (t, jenis = '') => { for (const id of ['upPesan', 'pfPesan']) { $(id).textContent = t; $(id).className = 'notice ' + jenis; } };
 
   // gabungkan baris hasil baca ke Penjualan; resi yang sudah ada dilewati
   function upImpor(baris, asal) {
@@ -1615,21 +1651,21 @@ if (typeof document !== 'undefined') {
     jual = [...baru, ...jual];
     jlSegarkan();
     const lewat = baris.length - baru.length;
-    sbRender();
+    sbRender(); pfRender();
     const cocok = hasilScan.filter(x => jual.some(j => j.resi === x.resi)).length;
     upPesan(`${baru.length} pesanan ${asal} ditambahkan${lewat ? `, ${lewat} dilewati (resi kosong atau sudah ada)` : ''}. Hasil scan yang cocok: ${cocok} dari ${hasilScan.length}.`, 'sukses');
   }
 
-  async function upProses(file) {
+  async function upProses(file, kunci = upAsal) {
     if (!file) return;
-    if (!upAsal) return upPesan('Pilih dulu Shopee, TikTok, atau Lazada.', 'error');
+    if (!kunci) return upPesan('Pilih dulu Shopee, TikTok, atau Lazada.', 'error');
     if (!/\.(xlsx|xls|csv)$/i.test(file.name)) return upPesan('File harus berformat .xlsx, .xls, atau .csv.', 'error');
     if (file.size > 10e6) return upPesan('File terlalu besar (maksimal 10 MB).', 'error');
-    const asal = PLATFORM[upAsal];
-    if (!PEMBACA[upAsal]) return upPesan(`File "${file.name}" (${asal}) sudah diterima, tetapi cara membaca data ${asal} belum dipasang.`, 'error');
+    const asal = PLATFORM[kunci];
+    if (!PEMBACA[kunci]) return upPesan(`File "${file.name}" (${asal}) sudah diterima, tetapi cara membaca data ${asal} belum dipasang.`, 'error');
     try {
       upPesan('Membaca file…');
-      upImpor(await PEMBACA[upAsal](await file.arrayBuffer(), file.name), asal);
+      upImpor(await PEMBACA[kunci](await file.arrayBuffer(), file.name), asal);
     } catch (e) { upPesan(`File ${asal} gagal dibaca. ${e.message || 'Pastikan formatnya sesuai.'}`, 'error'); }
   }
 
@@ -1686,6 +1722,79 @@ if (typeof document !== 'undefined') {
     tulis(K_SCAN, hasilScan);
     sbRender();
   });
+
+
+  /* ================= Packing List: folder per marketplace ================= */
+
+  const PF_PLAT = [['tiktok', 'TikTok'], ['shopee', 'Shopee'], ['lazada', 'Lazada'], ['reseller', 'Reseller']];
+  const PF_STATUS = [['diproses', 'Diproses', 'belum discan'], ['kurir', 'Di Kurir', 'sudah discan'], ['dikirim', 'Dikirim', 'berhasil terkirim'], ['retur', 'Retur', 'masuk ke menu Retur']];
+  let pfPlat = 'tiktok', pfStatus = 'diproses';
+  const pfKunci = asal => ({ TikTok: 'tiktok', Shopee: 'shopee', Lazada: 'lazada' })[asal] || 'reseller'; // Reseller dan Jual Langsung
+  const pfStatusDari = (x, scan, ret) => ret.has(x.resi) ? 'retur' : x.dikirim ? 'dikirim' : scan.has(x.resi) ? 'kurir' : 'diproses';
+
+  function pfRender() {
+    const scan = new Set(hasilScan.map(s => s.resi)), ret = new Set(retur.map(r => r.resi));
+    const hit = Object.fromEntries(PF_PLAT.map(([p]) => [p, { diproses: 0, kurir: 0, dikirim: 0, retur: 0 }]));
+    const semua = jual.map(x => ({ x, p: pfKunci(x.asal), s: pfStatusDari(x, scan, ret) }));
+    semua.forEach(d => hit[d.p][d.s]++);
+    const jumlah = p => Object.values(hit[p]).reduce((a, b) => a + b, 0);
+    $('pfPlat').innerHTML = PF_PLAT.map(([p, n]) => `<button type="button" class="fd fd-p" role="tab" aria-selected="${p === pfPlat}" data-pfp="${p}"><span aria-hidden="true">${p === pfPlat ? '📂' : '📁'}</span> ${n} <span class="fd-n">${jumlah(p)}</span></button>`).join('');
+    $('pfSub').innerHTML = PF_STATUS.map(([s, n]) => `<button type="button" class="fd fd-s" role="tab" aria-selected="${s === pfStatus}" data-pfs="${s}"><span aria-hidden="true">${s === pfStatus ? '📂' : '📁'}</span> ${n} <span class="fd-n">${hit[pfPlat][s]}</span></button>`).join('');
+    const namaP = PF_PLAT.find(a => a[0] === pfPlat)[1], st = PF_STATUS.find(a => a[0] === pfStatus);
+    $('pfDropJudul').textContent = `Tarik file Excel ${namaP} ke sini`;
+    $('pfJudul').textContent = `${namaP} › ${st[1]} (${st[2]})`;
+    const q = $('pfCari').value.trim().toLowerCase();
+    const baris = semua.filter(d => d.p === pfPlat && d.s === pfStatus && (!q || `${d.x.resi} ${d.x.pembeli} ${d.x.items.map(i => i.sku + ' ' + i.nama).join(' ')}`.toLowerCase().includes(q)));
+    const aksi = {
+      diproses: id => `<button type="button" class="btn btn-ghost btn-small" data-pf="scan" data-id="${id}">Tandai discan</button>`,
+      kurir: id => `<button type="button" class="btn btn-primary btn-small" data-pf="kirim" data-id="${id}">Dikirim</button><button type="button" class="btn btn-danger btn-small" data-pf="retur" data-id="${id}">Retur</button>`,
+      dikirim: id => `<button type="button" class="btn btn-ghost btn-small" data-pf="balik" data-id="${id}">Kembali ke Di Kurir</button><button type="button" class="btn btn-danger btn-small" data-pf="retur" data-id="${id}">Retur</button>`,
+      retur: () => '<a class="btn btn-ghost btn-small" href="#scan">Buka Scan Retur</a>'
+    }[pfStatus];
+    $('pfBody').innerHTML = baris.map(d => `<tr><td class="kiri"><b>${esc(d.x.resi)}</b></td><td class="kiri">${info(d.x)}${rincian(d.x)}</td><td class="kanan">${aksi(esc(d.x.id))}</td></tr>`).join('')
+      || `<tr><td colspan="3" class="kiri">${q ? 'Tidak ada yang cocok.' : `Folder ${st[1]} masih kosong.${pfStatus === 'diproses' ? ' Tarik file Excel ke kotak di atas.' : ''}`}</td></tr>`;
+    $('pfSemua').hidden = !(pfStatus === 'kurir' && baris.length);
+  }
+
+  function pfSimpan(k, data) {
+    if (!tulis(k, data)) return toast('Gagal menyimpan: penyimpanan browser penuh atau diblokir.');
+    pfRender(); jlSegarkan(); sbRender(); rtRender();
+  }
+
+  $('pfPlat').addEventListener('click', e => { const b = e.target.closest('[data-pfp]'); if (b) { pfPlat = b.dataset.pfp; pfRender(); } });
+  $('pfSub').addEventListener('click', e => { const b = e.target.closest('[data-pfs]'); if (b) { pfStatus = b.dataset.pfs; pfRender(); } });
+  $('pfCari').addEventListener('input', pfRender);
+  $('pfBody').addEventListener('click', e => {
+    const b = e.target.closest('button[data-pf]');
+    const x = b && jual.find(j => j.id === b.dataset.id);
+    if (!x) return;
+    const aksi = b.dataset.pf;
+    if (aksi === 'scan') {
+      if (!hasilScan.some(s => s.resi === x.resi)) hasilScan.unshift({ id: idBaru(), resi: x.resi, waktu: new Date().toISOString() });
+      pfSimpan(K_SCAN, hasilScan);
+    } else if (aksi === 'kirim') { x.dikirim = new Date().toISOString(); pfSimpan(K_JUAL, jual); }
+    else if (aksi === 'balik') { x.dikirim = ''; pfSimpan(K_JUAL, jual); }
+    else if (aksi === 'retur') {
+      if (!retur.some(r => r.resi === x.resi)) retur.unshift({ id: idBaru(), resi: x.resi, waktu: new Date().toISOString(), asal: x.asal, kondisi: 'Belum dicek', catatan: 'Dari Packing List' });
+      pfSimpan(K_RETUR, retur);
+      toast(`Resi ${x.resi} masuk ke menu Retur.`);
+    }
+  });
+  $('pfSemua').addEventListener('click', async () => {
+    const scan = new Set(hasilScan.map(s => s.resi)), ret = new Set(retur.map(r => r.resi));
+    const target = jual.filter(x => pfKunci(x.asal) === pfPlat && pfStatusDari(x, scan, ret) === 'kurir');
+    if (!target.length || !await popTanya(`Tandai ${target.length} pesanan di Di Kurir sebagai Dikirim?`)) return;
+    const waktu = new Date().toISOString();
+    target.forEach(x => { x.dikirim = waktu; });
+    pfSimpan(K_JUAL, jual);
+  });
+  const pfDrop = $('pfDrop');
+  pfDrop.addEventListener('click', () => $('pfFile').click());
+  pfDrop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('pfFile').click(); } });
+  for (const n of ['dragenter', 'dragover']) pfDrop.addEventListener(n, e => { e.preventDefault(); pfDrop.classList.add('isi'); });
+  for (const n of ['dragleave', 'drop']) pfDrop.addEventListener(n, e => { e.preventDefault(); pfDrop.classList.remove('isi'); });
+  pfDrop.addEventListener('drop', e => { pfStatus = 'diproses'; upProses(e.dataTransfer.files[0], pfPlat); });
+  $('pfFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; pfStatus = 'diproses'; upProses(f, pfPlat); });
 
   async function salin(teks) {
     try { await navigator.clipboard.writeText(teks); }
@@ -1768,7 +1877,7 @@ if (typeof document !== 'undefined') {
     po = arr(K_PO); db = arr(K_DB); retur = arr(K_RETUR); jual = arr(K_JUAL); hasilScan = arr(K_SCAN);
     Object.assign(admin, { nama: 'Poki Collections', alamat: '', telp: '', email: '', tujuan: '', ...(baca(K_ADMIN, {}) || {}) });
     document.querySelectorAll('select[data-k="kategori"], #dbKategori').forEach(s => isiKategori(s, s.value));
-    renderRules(); renderData(); isiDbSel(); dbRender(); poSegarkan(); pkSegarkan(); adSegarkan(); rtRender(); jlSegarkan(); sbRender(); perbarui();
+    renderRules(); renderData(); isiDbSel(); dbRender(); poSegarkan(); pkSegarkan(); pfRender(); adSegarkan(); rtRender(); jlSegarkan(); sbRender(); perbarui();
   }
   window.pokiData = { kunci: SEMUA_KUNCI.filter(k => k !== KUNCI), muatUlang };
 

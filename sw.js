@@ -1,6 +1,6 @@
 // Naikkan versi setiap kali file aplikasi diubah
-const CACHE = 'poki-hpp-v23';
-const FILES = ['./', 'index.html', 'style.css', 'script.js', 'auth.js', 'sinkron.js', 'toko.js', 'profil.js', 'karyawan.js', 'surat.js', 'firebase-config.js', ...['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/10.12.2/firebase-${n}-compat.js`), 'vendor/html5-qrcode.min.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'poki-hpp-v24';
+const FILES = ['./', 'index.html', 'style.css', 'script.js', 'auth.js', 'sinkron.js', 'toko.js', 'profil.js', 'karyawan.js', 'surat.js', 'firebase-config.js', ...['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/10.12.2/firebase-${n}-compat.js`), 'vendor/html5-qrcode.min.js', 'vendor/qrcode.js', 'vendor/JsBarcode.min.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
