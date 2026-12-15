@@ -262,16 +262,36 @@
     stopLive = () => { subs.forEach(u => u()); clearTimeout(tundaLive); stopLive = null; };
   }
 
-  window.pokiBos = async (wadah, bawaan) => {
+  // Developer melihat semua akun (Owner, karyawan, pelanggan); hanya tampilan, tidak ada tombol ubah
+  let sayaRole = '';
+  const URUT_AKUN = { Owner: 0, Admin: 1, Packing: 2, Gudang: 3, Customer: 4 };
+  function kartuSemuaAkun(snap) {
+    if (!snap) return '<section class="card"><h2>Semua akun</h2><p class="notice">Daftar akun gagal dimuat. Cek internet dan Publish Rules terbaru.</p></section>';
+    const l = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.role !== 'Developer')
+      .sort((a, b) => (URUT_AKUN[a.role] ?? 9) - (URUT_AKUN[b.role] ?? 9) || String(a.nama).localeCompare(String(b.nama)));
+    const grup = fn => l.filter(fn), owner = grup(x => x.role === 'Owner'), staf = grup(x => STAF.includes(x.role)), plg = grup(x => x.role === 'Customer');
+    const baris = x => `<div class="kary akun-baris"><div class="kary-atas"><div><b>${esc(x.nama)}</b> <span class="tag">${esc(x.role)}</span>${x.aktif === false ? ' <span class="tag">Akses dicabut</span>' : ''}
+      <small>@${esc(x.username || '-')}${x.roleLain?.length ? ' · role tambahan: ' + esc(x.roleLain.join(', ')) : ''}</small></div></div></div>`;
+    const bag = (judul, isi) => isi.length ? `<h3 class="rg-judul">${judul} (${isi.length})</h3>${isi.map(baris).join('')}` : '';
+    return `<section class="card" id="semuaAkun"><h2>Semua akun (${l.length})</h2>
+      <p class="hint">Tampilan Developer: ${owner.length} Owner, ${staf.length} karyawan, ${plg.length} pelanggan. Mengelola gaji, absensi, dan akses karyawan ada di bagian bawah.</p>
+      ${bag('Owner', owner)}${bag('Karyawan', staf)}
+      ${plg.length ? `<details><summary>Pelanggan (${plg.length})</summary>${plg.map(baris).join('')}</details>` : ''}
+      ${l.length ? '' : '<p class="notice">Belum ada akun.</p>'}</section>`;
+  }
+
+  window.pokiBos = async (wadah, bawaan, peran) => {
+    if (peran) sayaRole = peran;
     stopLive?.();
     stopAkt?.(); clearInterval(stopTik);
-    const [j, u, pn] = await Promise.all([db().doc('config/jadwal').get(), db().collection('users').where('role', 'in', STAF).get(),
-      db().collection('fingerPin').get().catch(() => ({ docs: [] }))]);
+    const dev = sayaRole === 'Developer';
+    const [j, u, pn, semuaAkun] = await Promise.all([db().doc('config/jadwal').get(), db().collection('users').where('role', 'in', STAF).get(),
+      db().collection('fingerPin').get().catch(() => ({ docs: [] })), dev ? db().collection('users').get().catch(() => null) : null]);
     pinData = pn.docs.map(d => ({ pin: d.id, uid: d.data().uid }));
     jadwal = { ...bawaan, ...j.data() };
     data = await Promise.all(u.docs.map(d => ambil(d.id, d.data())));
     const cek = (kelas, nilai, label, on) => `<label class="cb"><input type="checkbox" class="${kelas}" value="${nilai}" ${on ? 'checked' : ''}>${label}</label>`;
-    wadah.innerHTML = `<div id="bosBox"><datalist id="jenisBonus"><option>Kerajinan</option><option>Penjualan</option><option>Lembur</option></datalist>
+    wadah.innerHTML = `<div id="bosBox">${dev ? kartuSemuaAkun(semuaAkun) : ''}<datalist id="jenisBonus"><option>Kerajinan</option><option>Penjualan</option><option>Lembur</option></datalist>
       <section class="card"><h2>Absen fingerprint</h2>
         <label>Tanggal <input type="date" id="fgTgl" value="${hariIni()}"></label>
         <p class="hint" id="fgRingkas"></p><div class="table-wrap" id="fgDaftar"><p class="notice">Memuat…</p></div>
@@ -327,7 +347,7 @@
             <button type="button" class="btn btn-danger btn-block hapus-karyawan" data-aksi="hapusKaryawan">Hapus karyawan ini</button>
           </details></div>`).join('') || '<p class="notice">Belum ada karyawan terdaftar.</p>'}
       </section></div>`;
-    const box = $('bosBox'), ulang = () => window.pokiBos(wadah, bawaan);
+    const box = $('bosBox'), ulang = () => window.pokiBos(wadah, bawaan, sayaRole);
     box.querySelectorAll('.kary[data-i]').forEach(terapkanJadwal);
     $('fgTgl').addEventListener('change', fgMulai);
     fgMulai();
@@ -490,6 +510,7 @@
   document.addEventListener('poki-masuk', e => {
     stopFg?.(); stopFg = null; stopAkt?.(); clearInterval(stopTik); stopLive?.();
     const p = e.detail;
+    sayaRole = p?.role || '';
     izin = p && STAF.includes(p.role) && Array.isArray(p.menu) ? p.menu : null;
     document.querySelectorAll('.sidebar a[data-view]').forEach(a => { a.style.display = !izin || izin.includes(a.dataset.view) ? '' : 'none'; });
     document.querySelectorAll('.sidebar .sb-sub').forEach(s => {

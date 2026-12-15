@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=33">
+  <link rel="stylesheet" href="style.css?v=36">
 </head>
 <body class="terkunci">
   <div id="login">
@@ -67,16 +67,20 @@
                 <option value="nilai">Nilai barang</option>
               </select>
             </label>
-            <label>Mata uang harga barang
-              <select id="mataUang">
-                <option value="IDR">Rupiah (Rp)</option>
-                <option value="CNY">Yuan China (¥)</option>
-              </select>
-            </label>
-            <label id="wrapKurs" hidden>Kurs 1 Yuan (otomatis)
-              <span class="row"><input id="kurs" class="uang" inputmode="decimal" placeholder="mengambil kurs…"><button type="button" id="btnKurs" class="btn btn-ghost btn-small" title="Ambil kurs terbaru" aria-label="Ambil kurs terbaru">↻</button></span>
-              <small id="kursInfo" class="hint"></small>
-            </label>
+            <div class="wide kurs-pair">
+              <label>Mata uang harga barang
+                <select id="mataUang">
+                  <option value="IDR">Rupiah (Rp)</option>
+                  <option value="CNY">Yuan (¥)</option>
+                </select>
+              </label>
+              <div id="wrapKurs" class="kurs-wrap" hidden>
+                <label>Kurs 1 Yuan
+                  <input id="kurs" class="uang" inputmode="decimal" placeholder="mengambil…">
+                </label>
+                <p class="kurs-info"><span id="kursInfo"></span><button type="button" id="btnKurs" class="btn btn-ghost btn-small">↻ Perbarui</button></p>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -431,7 +435,10 @@
         </section>
       </div>
       <div id="view-toko" class="view" hidden>
-        <input id="tkCari" type="search" placeholder="Cari produk untuk anabul…" aria-label="Cari produk">
+        <div class="tk-bar">
+          <input id="tkCari" type="search" placeholder="Cari produk untuk anabul…" aria-label="Cari produk">
+          <button type="button" id="btnKeranjang" class="btn btn-primary" hidden aria-label="Buka keranjang">🛒 <span id="kerN" class="kerN">0</span></button>
+        </div>
         <p id="tkPesan" class="notice" role="status"></p>
         <div id="tkGrid" class="etalase"></div>
       </div>
@@ -569,15 +576,15 @@
   </dialog>
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/JsBarcode.min.js"></script>
-  <script src="script.js?v=33"></script>
+  <script src="script.js?v=35"></script>
   <script src="firebase-config.js?v=32"></script>
   <script src="auth.js?v=32"></script>
   <script src="sinkron.js?v=32"></script>
-  <script src="toko.js?v=32"></script>
+  <script src="toko.js?v=33"></script>
   <script src="surat.js?v=32"></script>
   <script src="riwayat.js?v=32"></script>
   <script src="aktif.js?v=32"></script>
-  <script src="karyawan.js?v=32"></script>
-  <script src="profil.js?v=32"></script>
+  <script src="karyawan.js?v=33"></script>
+  <script src="profil.js?v=33"></script>
 </body>
 </html>

@@ -51,7 +51,7 @@
     kepala();
     $('pfIsi').innerHTML = '';
     if (saya.role === 'Customer') return;
-    try { await (['Owner', 'Developer'].includes(saya.role) ? window.pokiBos($('pfIsi'), BAWAAN) : karyawan()); }
+    try { await (['Owner', 'Developer'].includes(saya.role) ? window.pokiBos($('pfIsi'), BAWAAN, saya.role) : karyawan()); }
     catch (e) { $('pfIsi').innerHTML = '<p class="status gagal">Data profil gagal dimuat. Cek internet dan Publish Rules terbaru.</p>'; }
   }
 

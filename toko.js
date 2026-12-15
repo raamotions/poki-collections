@@ -1,7 +1,7 @@
 /* Etalase (Customer) dan kelola Marketplace (Admin/Owner) */
 (() => {
   const $ = id => document.getElementById(id);
-  let produk = [], stop = null, edit = null, foto = '';
+  let produk = [], stop = null, edit = null, foto = '', saya = null, keranjang = [];
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
   const col = () => firebase.firestore().collection('etalase');
@@ -14,21 +14,136 @@
     ${kelola ? `<p>${p.tampil ? 'Tampil di etalase' : 'Disembunyikan'}</p><button class="btn btn-ghost btn-small" data-edit="${esc(p.id)}">Edit</button><button class="btn btn-danger btn-small" data-hapus="${esc(p.id)}">Hapus</button>` : ''}
   </article>`;
 
+  /* ---------- Etalase: peran, kartu, popup detail, keranjang ---------- */
+  // Boleh ubah etalase sama dengan Rules: Owner/Developer, atau karyawan yang diberi menu Marketplace
+  const bisaEdit = () => !!saya && (['Owner', 'Developer'].includes(saya.role) || (saya.aktif !== false && Array.isArray(saya.menu) && saya.menu.includes('mp')));
+  const mode = () => !saya || saya.role === 'Customer' ? 'pelanggan' : bisaEdit() ? 'edit' : 'lihat';
+  const adaFoto = p => p.foto?.startsWith('data:image/');
+  const habis = p => p.stok !== null && p.stok !== undefined && p.stok <= 0;
+  const maks = p => p.stok === null || p.stok === undefined ? 99 : p.stok;
+  const infoStok = p => [p.kategori, p.stok === null || p.stok === undefined ? '' : p.stok > 0 ? `Stok ${p.stok}` : 'Habis'].filter(Boolean).join(', ');
+
+  const kartuToko = p => `<article class="produk klik" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="Buka ${esc(p.nama)}">
+    ${adaFoto(p) ? `<img src="${esc(p.foto)}" alt="${esc(p.nama)}" loading="lazy">` : '<div class="kosong">🐶</div>'}
+    <h3>${esc(p.nama)}</h3><span class="harga">${rp(p.harga)}</span>
+    <p>${esc(infoStok(p))}</p>
+    ${mode() === 'pelanggan' ? `<button type="button" class="btn btn-primary btn-small tk-pesan" data-pesan="${esc(p.id)}"${habis(p) ? ' disabled' : ''}>${habis(p) ? 'Habis' : '+ Pesan'}</button>` : ''}
+  </article>`;
+
+  const kKey = () => `poki-keranjang-${saya?.uid || 'tamu'}`;
+  function muatKeranjang() {
+    try { const v = JSON.parse(localStorage.getItem(kKey())); keranjang = Array.isArray(v) ? v.filter(x => x && typeof x.id === 'string' && x.qty > 0) : []; }
+    catch (e) { keranjang = []; }
+  }
+  function simpanKeranjang() {
+    try { localStorage.setItem(kKey(), JSON.stringify(keranjang)); } catch (e) { /* mode privat: keranjang hanya di halaman ini */ }
+    const n = keranjang.reduce((t, x) => t + x.qty, 0);
+    $('kerN').textContent = n; $('btnKeranjang').classList.toggle('isi', n > 0);
+  }
+  // baris keranjang yang produknya masih tampil di etalase, jumlah dibatasi stok
+  const barisKeranjang = () => keranjang.map(x => ({ p: produk.find(p => p.id === x.id && p.tampil), qty: x.qty })).filter(x => x.p && !habis(x.p)).map(x => ({ ...x, qty: Math.min(x.qty, maks(x.p)) }));
+  function tambahKeranjang(p, n = 1) {
+    const ada = keranjang.find(x => x.id === p.id), sekarang = ada?.qty || 0, baru = Math.min(sekarang + n, maks(p));
+    if (habis(p)) { window.poki.toast('Stok habis.'); return false; }
+    if (baru <= sekarang) { window.poki.toast(`Stok ${p.nama} tinggal ${maks(p)}.`); return false; }
+    if (ada) ada.qty = baru; else keranjang.push({ id: p.id, qty: baru });
+    simpanKeranjang();
+    window.poki.toast(`${p.nama} masuk keranjang 🛒`);
+    return true;
+  }
+
+  function popupDasar(kelas, isi) {
+    const d = document.createElement('dialog');
+    d.className = `pop db-detail tk-detail ${kelas}`;
+    d.innerHTML = `<button type="button" class="pop-x" data-tutup aria-label="Tutup">✕</button>${isi}`;
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d); d.showModal();
+    return d;
+  }
+
+  function bukaDetail(p) {
+    const m = mode(); let qty = 1;
+    const baris = [['SKU', p.sku], ['Kategori', p.kategori], ['Stok', p.stok === null || p.stok === undefined ? '' : p.stok > 0 ? String(p.stok) : 'Habis'],
+      m === 'edit' ? ['Status', p.tampil ? 'Tampil di etalase' : 'Disembunyikan'] : null].filter(r => r && r[1]);
+    const d = popupDasar('tk-produk', `${adaFoto(p) ? `<img class="tk-foto" src="${esc(p.foto)}" alt="${esc(p.nama)}">` : '<div class="tk-foto">🐶</div>'}
+      <div class="tk-isi"><h3>${esc(p.nama)}</h3><span class="harga">${rp(p.harga)}</span>
+      ${baris.length ? `<dl>${baris.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+      ${p.deskripsi ? `<p class="tk-desk">${esc(p.deskripsi).replace(/\n/g, '<br>')}</p>` : ''}
+      ${m === 'pelanggan' ? `<div class="tk-aksi"><span class="tk-qty"><button type="button" class="btn btn-ghost btn-small" data-qty="-1" aria-label="Kurangi">−</button><b data-nilai>1</b><button type="button" class="btn btn-ghost btn-small" data-qty="1" aria-label="Tambah">+</button></span>
+          <button type="button" class="btn btn-primary" data-tambah${habis(p) ? ' disabled' : ''}>${habis(p) ? 'Stok habis' : 'Tambah ke keranjang'}</button></div>` : ''}
+      ${m === 'edit' ? '<div class="tk-aksi"><button type="button" class="btn btn-ghost" data-edit-p>Edit</button><button type="button" class="btn btn-danger" data-hapus-p>Hapus</button></div>' : ''}</div>`);
+    d.addEventListener('click', async e => {
+      if (e.target === d || e.target.closest('[data-tutup]')) return d.close();
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.qty) { qty = Math.min(Math.max(1, qty + Number(b.dataset.qty)), Math.max(1, maks(p))); d.querySelector('[data-nilai]').textContent = qty; }
+      else if ('tambah' in b.dataset) { if (tambahKeranjang(p, qty)) d.close(); }
+      else if ('editP' in b.dataset) { d.close(); mulaiEdit(p, true); }
+      else if ('hapusP' in b.dataset) {
+        d.close();
+        if (await window.poki.popTanya(`Hapus "${p.nama}" dari etalase?`)) col().doc(p.id).delete().catch(() => window.poki.toast('Gagal menghapus.'));
+      }
+    });
+  }
+
+  function bukaKeranjang() {
+    const d = popupDasar('tk-kranjang', '<div class="tk-isi" id="kerIsi"></div>');
+    const isi = () => {
+      const l = barisKeranjang(), total = l.reduce((t, x) => t + x.p.harga * x.qty, 0), box = d.querySelector('#kerIsi');
+      box.innerHTML = `<h3>Keranjang</h3>${l.length ? l.map(x => `<div class="ker-baris" data-id="${esc(x.p.id)}">
+          ${adaFoto(x.p) ? `<img src="${esc(x.p.foto)}" alt="">` : '<span class="kosong">🐶</span>'}
+          <div><b>${esc(x.p.nama)}</b><small>${rp(x.p.harga)}</small>
+            <span class="tk-qty"><button type="button" class="btn btn-ghost btn-small" data-k="-1" aria-label="Kurangi">−</button><b>${x.qty}</b><button type="button" class="btn btn-ghost btn-small" data-k="1" aria-label="Tambah">+</button></span></div>
+          <div class="ker-kanan"><b>${rp(x.p.harga * x.qty)}</b><button type="button" class="btn btn-ghost btn-small" data-k="hapus" aria-label="Hapus dari keranjang">Hapus</button></div></div>`).join('')
+        + `<div class="stat po-total"><span>Total</span><b>${rp(total)}</b></div>
+          <div class="tk-aksi"><button type="button" class="btn btn-ghost" data-k="kosong">Kosongkan</button><button type="button" class="btn btn-primary" data-tutup>Lanjut belanja</button></div>`
+        : '<p class="notice">Keranjang masih kosong. Tekan "+ Pesan" pada produk.</p>'}`;
+    };
+    isi();
+    d.addEventListener('click', e => {
+      if (e.target === d) return d.close();
+      const b = e.target.closest('[data-k]');
+      if (!b) return;
+      if (b.dataset.k === 'kosong') keranjang = [];
+      else {
+        const id = b.closest('.ker-baris').dataset.id, it = keranjang.find(x => x.id === id), p = produk.find(x => x.id === id);
+        if (!it || !p) return;
+        if (b.dataset.k === 'hapus') keranjang = keranjang.filter(x => x !== it);
+        else { const n = Math.min(Math.max(1, Math.min(it.qty, maks(p)) + Number(b.dataset.k)), maks(p)); if (n === Math.min(it.qty, maks(p)) && b.dataset.k === '1') window.poki.toast(`Stok tinggal ${maks(p)}.`); it.qty = n; }
+      }
+      simpanKeranjang(); isi();
+    });
+  }
+
   function render() {
     const cari = $('tkCari').value.trim().toLowerCase();
     const tampil = produk.filter(p => p.tampil && `${p.nama} ${p.kategori} ${p.sku || ''}`.toLowerCase().includes(cari));
-    $('tkGrid').innerHTML = tampil.map(p => kartu(p)).join('');
+    const pel = mode() === 'pelanggan';
+    $('btnKeranjang').hidden = !pel;
+    $('tkGrid').innerHTML = tampil.map(kartuToko).join('');
     $('tkPesan').textContent = tampil.length ? '' : 'Belum ada produk di etalase.';
     $('mpGrid').innerHTML = produk.map(p => kartu(p, true)).join('');
   }
 
   document.addEventListener('poki-masuk', e => {
-    stop?.(); stop = null; produk = []; render();
+    stop?.(); stop = null; produk = []; saya = e.detail; muatKeranjang(); simpanKeranjang(); render();
     if (e.detail) stop = col().onSnapshot(
       s => { produk = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.nama.localeCompare(b.nama)); render(); },
       () => { $('tkPesan').textContent = 'Etalase gagal dimuat. Cek Rules Firestore.'; });
   });
   $('tkCari').addEventListener('input', render);
+  $('btnKeranjang').addEventListener('click', bukaKeranjang);
+  $('tkGrid').addEventListener('click', e => {
+    const pesan_ = e.target.closest('[data-pesan]');
+    if (pesan_) { e.stopPropagation(); const p = produk.find(x => x.id === pesan_.dataset.pesan); if (p) tambahKeranjang(p); return; }
+    const p = produk.find(x => x.id === e.target.closest('.produk[data-id]')?.dataset.id);
+    if (p) bukaDetail(p);
+  });
+  $('tkGrid').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.target.closest('button')) return;
+    const p = produk.find(x => x.id === e.target.closest('.produk[data-id]')?.dataset.id);
+    if (p) bukaDetail(p);
+  });
 
   // foto diperkecil agar muat di satu dokumen Firestore
   $('mpFoto').addEventListener('change', async e => {
@@ -316,6 +431,19 @@
   $('mpMassalSimpan').addEventListener('click', simpanMassal);
   $('mpMassalBatal').addEventListener('click', () => { massal = []; renderMassal(); massalPesan(''); });
 
+  // isi form Marketplace dengan produk; dari popup Etalase, pindah dulu ke halaman Marketplace
+  function mulaiEdit(p, pindah) {
+    $('mpForm').reset();
+    edit = p.id; foto = p.foto || '';
+    for (const [id, v] of [['mpNama', p.nama], ['mpSku', p.sku || ''], ['mpHarga', p.harga], ['mpStok', p.stok ?? ''], ['mpKat', p.kategori], ['mpDesk', p.deskripsi]]) $(id).value = v;
+    window.pokiFormatRp($('mpHarga'));
+    $('mpTampil').checked = p.tampil;
+    if (foto) { $('mpPratinjau').src = foto; $('mpPratinjau').hidden = false; }
+    $('mpJudul').textContent = 'Edit produk etalase';
+    if (pindah) location.hash = 'mp';
+    setTimeout(() => $('mpForm').scrollIntoView({ behavior: 'smooth' }), pindah ? 120 : 0);
+  }
+
   $('mpGrid').addEventListener('click', async e => {
     const d = e.target.closest('button')?.dataset;
     const p = d && produk.find(x => x.id === (d.edit || d.hapus));
@@ -324,13 +452,6 @@
       if (await window.poki.popTanya(`Hapus "${p.nama}" dari etalase?`)) col().doc(p.id).delete().catch(() => window.poki.toast('Gagal menghapus.'));
       return;
     }
-    $('mpForm').reset();
-    edit = p.id; foto = p.foto || '';
-    for (const [id, v] of [['mpNama', p.nama], ['mpSku', p.sku || ''], ['mpHarga', p.harga], ['mpStok', p.stok ?? ''], ['mpKat', p.kategori], ['mpDesk', p.deskripsi]]) $(id).value = v;
-    window.pokiFormatRp($('mpHarga'));
-    $('mpTampil').checked = p.tampil;
-    if (foto) { $('mpPratinjau').src = foto; $('mpPratinjau').hidden = false; }
-    $('mpJudul').textContent = 'Edit produk etalase';
-    $('mpForm').scrollIntoView({ behavior: 'smooth' });
+    mulaiEdit(p);
   });
 })();

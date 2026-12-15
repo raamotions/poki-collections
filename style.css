@@ -477,7 +477,7 @@ button.foto-prev:hover{border-color:var(--orange)}
 .db-baris:hover td,.db-baris:focus-visible td{background:#fff3e6}
 /* Popup detail produk */
 .db-detail{position:relative;width:min(380px,92vw);max-height:90vh;overflow-y:auto;text-align:center}
-.db-detail .pop-x{position:absolute;top:10px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:var(--peach);color:var(--orange-dark);font-size:1rem;font-weight:800;cursor:pointer;line-height:1}
+.db-detail .pop-x,.tk-detail .pop-x{position:absolute;top:10px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:var(--peach);color:var(--orange-dark);font-size:1rem;font-weight:800;cursor:pointer;line-height:1}
 .db-detail .pop-x:hover{background:#ffd9b8}
 .db-foto-besar{display:flex;align-items:center;justify-content:center;width:120px;height:120px;margin:6px auto 10px;font-size:3.6rem;background:var(--peach) center/cover no-repeat;border-radius:24px}
 .db-detail h3{margin:0 0 10px;font-size:1.1rem;overflow-wrap:anywhere}
@@ -486,3 +486,34 @@ button.foto-prev:hover{border-color:var(--orange)}
 .db-detail-aksi{display:flex;flex-direction:column;gap:8px}
 .db-detail::backdrop{background:#3b1f0e66;backdrop-filter:blur(4px)}
 #kursInfo{display:block;margin-top:4px}
+
+/* Mata uang + kurs: dua kolom sama besar, tinggi sama (HP dan laptop) */
+.kurs-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.kurs-wrap{display:contents}.kurs-wrap[hidden]{display:none}
+.kurs-pair select{white-space:nowrap;text-overflow:ellipsis}
+.kurs-info{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;font-size:.78rem;color:var(--muted)}
+.kurs-info .btn{flex:none}
+
+/* Etalase: kartu bisa diklik, popup detail, keranjang */
+.tk-bar{display:flex;gap:8px;align-items:center;position:sticky;top:0;z-index:5;background:var(--cream);padding:8px 0;margin-bottom:6px}
+.tk-bar input{flex:1;min-width:0}.tk-bar .btn{flex:none;white-space:nowrap}
+.kerN{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:#fff;color:var(--orange-dark);font-size:.8rem;font-weight:800}
+.produk.klik{cursor:pointer;transition:transform .15s,box-shadow .15s}
+.produk.klik:hover,.produk.klik:focus-visible{transform:translateY(-2px);box-shadow:0 12px 24px #f9731630}
+.produk .tk-pesan{margin-top:auto;width:100%}
+.pop.tk-detail{padding:0;width:min(420px,94vw);max-height:90vh;overflow-y:auto;text-align:left;position:relative}
+.tk-detail .pop-x{z-index:2;background:#fff;box-shadow:0 2px 8px #0003}
+.tk-foto{display:grid;place-items:center;width:100%;aspect-ratio:1;object-fit:cover;background:var(--peach);font-size:5rem}
+.tk-isi{padding:16px 18px 18px}
+.tk-detail h3{margin:0 0 4px;font-size:1.15rem;text-align:left}
+.tk-detail .harga{display:block;margin-bottom:10px;font-size:1.35rem;font-weight:800;color:var(--orange-dark)}
+.tk-desk{margin:0 0 12px;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
+.tk-aksi{display:flex;gap:8px;align-items:center;margin-top:12px}.tk-aksi>.btn{flex:1}
+.tk-qty{display:inline-flex;align-items:center;gap:8px;flex:none}.tk-qty b{min-width:22px;text-align:center}
+.tk-qty .btn{min-width:36px;padding:0}
+.tk-kranjang .tk-isi{padding-top:20px}
+.ker-baris{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1.5px dashed #ffd2a8}
+.ker-baris img,.ker-baris .kosong{width:52px;height:52px;border-radius:14px;object-fit:cover;background:var(--peach);display:grid;place-items:center;font-size:1.6rem}
+.ker-baris small{display:block;color:var(--muted);margin-bottom:4px}
+.ker-kanan{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.tk-foto{aspect-ratio:4/3}.tk-desk{font-weight:500}
