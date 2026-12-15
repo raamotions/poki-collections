@@ -204,8 +204,12 @@ if (typeof document !== 'undefined') {
   // Input rupiah polos (tanpa simbol): 1250 -> 1.250
   function formatRp(el) {
     const d = el.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-    el.value = d.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    el.value = d ? 'Rp ' + d.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
   }
+  // dipakai file lain: kolom dengan class "rp-input" otomatis berformat "Rp 1.500.000" saat diketik
+  window.pokiFormatRp = formatRp;
+  window.pokiRpTeks = n => Number(n) > 0 ? 'Rp ' + Math.round(Number(n)).toLocaleString('id-ID') : '';
+  document.addEventListener('input', e => { if (e.target.classList?.contains('rp-input')) formatRp(e.target); });
 
   function isiKategori(sel, nilai) {
     const daftar = nilai && !kategori.includes(nilai) ? [...kategori, nilai] : kategori;
@@ -478,7 +482,7 @@ if (typeof document !== 'undefined') {
 
     const biaya = BIAYA_FIELD[k].map(([f, label, jenis]) => `
       <label>${label}
-        <input data-r="biaya.${f}" class="${jenis === 'rp' ? 'rupiah' : ''}" inputmode="${jenis === 'rp' ? 'numeric' : 'decimal'}" value="${jenis === 'rp' ? num(r.biaya[f]) : tampilPersen(r.biaya[f])}">
+        <input data-r="biaya.${f}" class="${jenis === 'rp' ? 'rupiah' : ''}" inputmode="${jenis === 'rp' ? 'numeric' : 'decimal'}" value="${jenis === 'rp' ? 'Rp ' + num(r.biaya[f]) : tampilPersen(r.biaya[f])}">
       </label>`).join('');
 
     let html = `<h2 class="rtitle">Acuan Hitung · ${NAMA[k]}</h2>
@@ -488,7 +492,7 @@ if (typeof document !== 'undefined') {
     if (k !== 'langsung') {
       const kirim = BERAT.map((b, i) => `
         <span class="bt">${b}</span>
-        <input data-r="kirim.${i}" class="rupiah" inputmode="numeric" value="${num(r.kirim[i])}" aria-label="Tarif pengiriman ${b}">`).join('');
+        <input data-r="kirim.${i}" class="rupiah" inputmode="numeric" value="Rp ${num(r.kirim[i])}" aria-label="Tarif pengiriman ${b}">`).join('');
       html += `
         <h3 class="rh">Pengiriman per berat (Rp.)</h3>
         <div class="rbox"><div class="rkirim">

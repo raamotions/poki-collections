@@ -327,6 +327,7 @@
     $('mpForm').reset();
     edit = p.id; foto = p.foto || '';
     for (const [id, v] of [['mpNama', p.nama], ['mpSku', p.sku || ''], ['mpHarga', p.harga], ['mpStok', p.stok ?? ''], ['mpKat', p.kategori], ['mpDesk', p.deskripsi]]) $(id).value = v;
+    window.pokiFormatRp($('mpHarga'));
     $('mpTampil').checked = p.tampil;
     if (foto) { $('mpPratinjau').src = foto; $('mpPratinjau').hidden = false; }
     $('mpJudul').textContent = 'Edit produk etalase';

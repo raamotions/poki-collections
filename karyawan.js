@@ -112,7 +112,7 @@
     document.body.append(d); d.showModal();
   };
 
-  const barisBonus = (b = { ket: '', nominal: '' }) => `<div class="bonus-baris"><input class="kKet" list="jenisBonus" placeholder="Jenis bonus" value="${esc(b.ket)}"><input class="kBonus" inputmode="numeric" placeholder="Rp" value="${b.nominal}"><button type="button" class="btn btn-danger btn-small" data-aksi="hapusBonus" aria-label="Hapus bonus">✕</button></div>`;
+  const barisBonus = (b = { ket: '', nominal: '' }) => `<div class="bonus-baris"><input class="kKet" list="jenisBonus" placeholder="Jenis bonus" value="${esc(b.ket)}"><input class="kBonus rp-input" inputmode="numeric" placeholder="Rp 0" value="${window.pokiRpTeks(b.nominal)}"><button type="button" class="btn btn-danger btn-small" data-aksi="hapusBonus" aria-label="Hapus bonus">✕</button></div>`;
 
   function bukaHari(tgl, ulang) {
     const d = document.createElement('dialog');
@@ -221,7 +221,7 @@
             <p class="hint kInfo"></p>
             <p class="hint">Akses menu</p><div class="pilihan">${Object.entries(MENU).map(([v, l]) => cek('kMenu', v, l, !k.menu || k.menu.includes(v))).join('')}</div>
             <label>PIN fingerprint (nomor ID di mesin) <input class="kPin" inputmode="numeric" value="${esc(pinData.find(p => p.uid === k.id)?.pin || '')}"></label>
-            <label>Gaji per bulan (Freelance: upah per jam) <input class="kGaji" inputmode="numeric" value="${k.gaji || ''}"></label>
+            <label>Gaji per bulan (Freelance: upah per jam) <input class="kGaji rp-input" inputmode="numeric" placeholder="Rp 0" value="${window.pokiRpTeks(k.gaji)}"></label>
             <p class="hint">Bonus periode ini</p><div class="bonus-daftar">${k.bonus.map(barisBonus).join('')}</div>
             <button type="button" class="btn btn-ghost btn-small" data-aksi="tambahBonus">+ Tambah bonus</button>
             <div class="actions"><button class="btn btn-primary" data-aksi="simpan">Simpan</button><button class="btn btn-ghost" data-aksi="slip">Unduh slip</button>

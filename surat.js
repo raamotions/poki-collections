@@ -21,14 +21,14 @@
     const owners = o.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.role !== 'Developer' && x.nama !== 'DEVELOPER'), adaWa = owners.some(x => x.wa);
     const sisa = gaji ? gaji.terima : null; // Gaji Didapat saat ini (sudah dikurangi kasbon sebelumnya)
     wadah.innerHTML = `<section class="card"><h2>Kasbon</h2>
-      ${adaWa ? `<form class="kasbon">
+      <form class="kasbon">
         ${sisa == null ? '' : `<p class="hint">Gaji didapat bulan ini: <b>${rp(sisa)}</b>. Kasbon langsung dipotong dari Gaji Didapat.</p>`}
         <label>Berapa rupiah kasbonnya? <input name="nominal" inputmode="numeric" autocomplete="off" placeholder="Rp 0" required></label>
         <p class="hint kasbon-info" aria-live="polite"></p>
         <label>Alasan kasbon (opsional) <textarea name="ket" maxlength="300" placeholder="mis. keperluan keluarga"></textarea></label>
-        <label>Kirim ke Owner <select name="ke">${owners.map(x => `<option value="${esc(x.id)}" ${x.wa ? '' : 'disabled'} ${x.id === owners.find(y => y.wa)?.id ? 'selected' : ''}>${esc(x.nama)}${x.wa ? '' : ' (belum isi nomor WA)'}</option>`).join('')}</select></label>
-        <p class="hint">Pengajuan masuk ke Kotak Surat Owner, lalu WhatsApp ke nomor Owner itu terbuka dengan pesan yang siap dikirim.</p>
-        <div class="actions"><button class="btn btn-primary btn-block">Kirim Kasbon</button></div></form>` : '<p class="notice">Belum ada Owner yang mengisi nomor WhatsApp. Minta Owner mengisinya di menu Kotak Surat.</p>'}
+        <label>Kirim ke Owner <select name="ke">${owners.length ? owners.map(x => `<option value="${esc(x.id)}" ${x.id === (owners.find(y => y.wa) || owners[0]).id ? 'selected' : ''}>${esc(x.nama)}${x.wa ? '' : ' (belum isi nomor WA, masuk Kotak Surat saja)'}</option>`).join('') : '<option value="semua">Semua Owner (Kotak Surat)</option>'}</select></label>
+        <p class="hint">Pengajuan masuk ke Kotak Surat Owner. Bila Owner itu sudah mengisi nomor WhatsApp, WhatsApp terbuka dengan pesan yang siap dikirim.</p>
+        <div class="actions"><button class="btn btn-primary btn-block">Kirim Kasbon</button></div></form>
       <div id="kasbonWa"></div></section>
       <form class="card cuti"><h2>Ajukan cuti atau sakit</h2><div class="grid">
       <label>Jenis <select name="jenis"><option>Cuti</option><option>Sakit</option><option>Izin</option></select></label>
@@ -66,16 +66,15 @@
         const nominal = nilai(), ket = kf.elements.ket.value.trim(), ow = owners.find(x => x.id === kf.elements.ke.value);
         if (!(nominal > 0)) return window.poki.toast('Isi nominal kasbon.');
         if (sisa != null && nominal > Math.max(0, sisa)) return window.poki.toast(`Kasbon melebihi Gaji Didapat (${rp(Math.max(0, sisa))}).`);
-        if (!ow?.wa) return window.poki.toast('Owner itu belum mengisi nomor WhatsApp.');
-        const url = `https://wa.me/${ow.wa}?text=${encodeURIComponent(`Kak, ${orang.nama} ingin mengajukan Kasbon sebesar ${rp(nominal)}${ket ? `, alasan: ${ket}` : ''}. Terimakasih 🙏🏻`)}`;
+        const url = !ow?.wa ? '' : `https://wa.me/${ow.wa}?text=${encodeURIComponent(`Kak, ${orang.nama} ingin mengajukan Kasbon sebesar ${rp(nominal)}${ket ? `, alasan: ${ket}` : ''}. Terimakasih 🙏🏻`)}`;
         const tombol = kf.querySelector('.actions button'); tombol.disabled = true;
-        const w = window.open('', '_blank'); // dibuka sekarang (saat diketuk) supaya tidak diblokir browser; diarahkan ke WhatsApp setelah tersimpan
-        try { await db().collection('surat').add({ jenis: 'Kasbon', ke: ow.id, nominal, ket, bukti: '', uid: orang.uid, nama: orang.nama, status: 'Menunggu', dibuat: new Date().toISOString(), bulan: new Date().toLocaleDateString('en-CA').slice(0, 7) }); }
+        const w = url ? window.open('', '_blank') : null; // dibuka sekarang (saat diketuk) supaya tidak diblokir browser; diarahkan ke WhatsApp setelah tersimpan
+        try { await db().collection('surat').add({ jenis: 'Kasbon', ke: ow ? ow.id : 'semua', nominal, ket, bukti: '', uid: orang.uid, nama: orang.nama, status: 'Menunggu', dibuat: new Date().toISOString(), bulan: new Date().toLocaleDateString('en-CA').slice(0, 7) }); }
         catch (err) { w?.close(); window.poki.toast('Gagal mengirim. Cek internet.'); tombol.disabled = false; return; }
         window.poki.toast('Kasbon terkirim ke Kotak Surat 💌');
         if (window.pokiProfilUlang) await window.pokiProfilUlang(); else await window.pokiAjukan(wadah, orang, gaji);
         if (w) { w.opener = null; w.location.href = url; }
-        else document.getElementById('kasbonWa')?.insertAdjacentHTML('beforeend', `<a class="btn btn-primary btn-block" href="${esc(url)}" target="_blank" rel="noopener">Kirim lewat WhatsApp ke ${esc(ow.nama)}</a>`);
+        else if (url) document.getElementById('kasbonWa')?.insertAdjacentHTML('beforeend', `<a class="btn btn-primary btn-block" href="${esc(url)}" target="_blank" rel="noopener">Kirim lewat WhatsApp ke ${esc(ow.nama)}</a>`);
       });
     }
     f.addEventListener('submit', async e => {
