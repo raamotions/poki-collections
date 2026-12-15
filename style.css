@@ -517,3 +517,19 @@ button.foto-prev:hover{border-color:var(--orange)}
 .ker-baris small{display:block;color:var(--muted);margin-bottom:4px}
 .ker-kanan{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .tk-foto{aspect-ratio:4/3}.tk-desk{font-weight:500}
+
+.akun-baris .kary-atas{justify-content:space-between;gap:8px}.akun-hapus{flex:none}
+/* Banner geser halaman belanja */
+.bn{position:relative;margin:4px 0 10px;border-radius:24px;overflow:hidden;box-shadow:0 8px 20px #f9731622;background:var(--peach)}
+.bn-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;scroll-behavior:smooth;overscroll-behavior-x:contain}
+.bn-track::-webkit-scrollbar{display:none}
+.bn-slide{flex:0 0 100%;scroll-snap-align:start;margin:0;position:relative;aspect-ratio:3/1}
+.bn-slide img{width:100%;height:100%;object-fit:cover;display:block}
+.bn-slide figcaption{position:absolute;left:0;right:0;bottom:0;padding:22px 16px 12px;color:#fff;font-weight:800;font-size:1.05rem;background:linear-gradient(transparent,#3b1f0ecc)}
+.bn-dots{position:absolute;bottom:8px;right:12px;display:flex;gap:6px}
+.bn-dots button{width:8px;height:8px;min-height:0;padding:0;border:0;border-radius:99px;background:#fff9;cursor:pointer;transition:width .2s}
+.bn-dots button.aktif{width:20px;background:#fff}
+@media (prefers-reduced-motion:reduce){.bn-track{scroll-behavior:auto}}
+.bn-item{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;padding:10px 0;border-bottom:1.5px dashed #ffd2a8}
+.bn-item img{width:96px;aspect-ratio:3/1;object-fit:cover;border-radius:10px;background:var(--peach)}
+.bn-item .actions{grid-column:1/-1;gap:6px}.bn-item .actions .btn{flex:0 0 auto}

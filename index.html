@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=37">
 </head>
 <body class="terkunci">
   <div id="login">
@@ -435,6 +435,10 @@
         </section>
       </div>
       <div id="view-toko" class="view" hidden>
+        <div id="bnSlider" class="bn" hidden aria-roledescription="carousel" aria-label="Banner promo">
+          <div id="bnTrack" class="bn-track"></div>
+          <div id="bnDots" class="bn-dots"></div>
+        </div>
         <div class="tk-bar">
           <input id="tkCari" type="search" placeholder="Cari produk untuk anabul…" aria-label="Cari produk">
           <button type="button" id="btnKeranjang" class="btn btn-primary" hidden aria-label="Buka keranjang">🛒 <span id="kerN" class="kerN">0</span></button>
@@ -443,6 +447,18 @@
         <div id="tkGrid" class="etalase"></div>
       </div>
       <div id="view-mp" class="view" hidden>
+        <section class="card" id="bnBox">
+          <h2>Banner halaman belanja</h2>
+          <p class="hint">Banner geser di bagian paling atas halaman belanja. Gambar otomatis dipotong rasio 3:1 (disarankan 1200 × 400 px).</p>
+          <div class="grid">
+            <label class="wide">Gambar banner <input id="bnFoto" type="file" accept="image/*"></label>
+            <label class="wide">Teks di atas gambar (opsional) <input id="bnTeks" maxlength="80" placeholder="mis. Diskon akhir tahun"></label>
+          </div>
+          <img id="bnPratinjau" class="pratinjau" alt="Pratinjau banner" hidden>
+          <p id="bnPesan" class="notice" role="status"></p>
+          <div class="actions"><button type="button" id="bnTambah" class="btn btn-primary">Tambah banner</button></div>
+          <div id="bnDaftar"></div>
+        </section>
         <form id="mpForm" class="card">
           <h2 id="mpJudul">Tambah produk etalase</h2>
           <div class="grid">
@@ -578,13 +594,13 @@
   <script src="vendor/JsBarcode.min.js"></script>
   <script src="script.js?v=35"></script>
   <script src="firebase-config.js?v=32"></script>
-  <script src="auth.js?v=32"></script>
+  <script src="auth.js?v=33"></script>
   <script src="sinkron.js?v=32"></script>
-  <script src="toko.js?v=33"></script>
+  <script src="toko.js?v=34"></script>
   <script src="surat.js?v=32"></script>
   <script src="riwayat.js?v=32"></script>
   <script src="aktif.js?v=32"></script>
-  <script src="karyawan.js?v=33"></script>
+  <script src="karyawan.js?v=34"></script>
   <script src="profil.js?v=33"></script>
 </body>
 </html>

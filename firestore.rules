@@ -7,6 +7,8 @@ service cloud.firestore {
     }
     function akun() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function bos() { return akun().role in ['Owner', 'Developer']; }
+    // Akun karyawan baru harus di-ACC Owner (disetujui = true). Akun lama tanpa field ini dianggap sudah disetujui.
+    function disetujui() { return akun().get('disetujui', true) != false; }
     function milik(uid) { return request.auth != null && (request.auth.uid == uid || bos()); }
     match /config/jadwal {
       allow read: if request.auth != null;
@@ -39,6 +41,7 @@ service cloud.firestore {
     match /owners/{uid} {
       allow read: if request.auth != null;
       allow write: if request.auth.uid == uid && bos();
+      allow delete: if request.auth != null && akun().role == 'Developer';
     }
     match /surat/{id} {
       // Kasbon tidak boleh melebihi batas "maxKasbon" yang diisi Owner di dokumen gaji (kosong/0 = tanpa batas)
@@ -59,7 +62,7 @@ service cloud.firestore {
       // Owner dan Developer boleh menambah, mengedit, dan menghapus absensi karyawan
       allow create, update, delete: if request.auth != null && bos();
       // jam memakai waktu server, tidak bisa diubah dari HP
-      allow create: if request.auth.uid == uid && akun().get('aktif', true) && request.resource.data.masuk == request.time
+      allow create: if request.auth.uid == uid && akun().get('aktif', true) && disetujui() && request.resource.data.masuk == request.time
         && request.resource.data.keys().hasOnly(['tgl', 'masuk']);
       allow update: if request.auth.uid == uid && !('pulang' in resource.data)
         && request.resource.data.pulang == request.time
@@ -76,7 +79,7 @@ service cloud.firestore {
     // Data usaha (Kalkulator, Rules, Data Barang, PO, Database Produk, Retur, Penjualan, Scan, Profil usaha) disalin ke sini
     function menuUsaha() { return ['hitung', 'rules', 'data', 'po', 'scan', 'pkscan', 'packing', 'db', 'jual', 'admin']; }
     function stafUsaha() {
-      return akun().role in ['Admin', 'Packing', 'Gudang'] && akun().get('aktif', true)
+      return akun().role in ['Admin', 'Packing', 'Gudang'] && akun().get('aktif', true) && disetujui()
         && (akun().get('menu', null) == null || akun().menu.hasAny(menuUsaha()));
     }
     match /bisnis/{id} {
@@ -100,7 +103,7 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
     // Aktivitas web karyawan (status online + menit aktif per jam). Hanya Admin/Packing/Gudang yang dicatat.
-    function stafAktif() { return akun().role in ['Admin', 'Packing', 'Gudang']; }
+    function stafAktif() { return akun().role in ['Admin', 'Packing', 'Gudang'] && disetujui(); }
     match /presence/{uid} {
       allow read: if request.auth != null && bos();
       allow create, update: if request.auth.uid == uid && stafAktif();
@@ -115,7 +118,13 @@ service cloud.firestore {
       allow read: if request.auth != null;
       // Owner langsung boleh; Admin harus diberi field disetujui = true lewat Console
       allow write: if request.auth != null && (akun().role in ['Owner', 'Developer']
-        || (akun().get('aktif', true) && akun().get('menu', []).hasAny(['mp'])));
+        || (akun().get('aktif', true) && disetujui() && akun().get('menu', []).hasAny(['mp'])));
+    }
+    // Banner geser di halaman belanja: dibaca semua yang login, diubah oleh yang boleh mengubah etalase
+    match /banner/{id} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && (akun().role in ['Owner', 'Developer']
+        || (akun().get('aktif', true) && disetujui() && akun().get('menu', []).hasAny(['mp'])));
     }
     match /users/{uid} {
       allow get: if request.auth.uid == uid;
@@ -124,13 +133,23 @@ service cloud.firestore {
         && resource.data.role in ['Admin', 'Packing', 'Gudang']
         && request.resource.data.role in ['Admin', 'Packing', 'Gudang']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nama', 'role', 'roleLain', 'menu', 'aktif']);
+      // ACC pendaftar karyawan: HANYA Owner (Developer tidak bisa), dan hanya mengubah field disetujui
+      allow update: if request.auth != null && akun().role == 'Owner'
+        && resource.data.role in ['Admin', 'Packing', 'Gudang']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disetujui']);
       // Owner dan Developer boleh menghapus karyawan (bukan Owner/Developer lain)
       allow delete: if request.auth != null && bos() && resource.data.role in ['Admin', 'Packing', 'Gudang'];
+      // Developer boleh menghapus akun apa pun (Owner, karyawan, Customer), kecuali akun Developer
+      allow delete: if request.auth != null && akun().role == 'Developer' && resource.data.role != 'Developer';
       allow update: if request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['foto']);
       allow create: if request.auth.uid == uid
         && request.resource.data.role in ['Admin', 'Packing', 'Gudang', 'Owner', 'Customer', 'Developer']
-        && request.resource.data.keys().hasOnly(['nama', 'username', 'role'])
+        && request.resource.data.keys().hasOnly(['nama', 'username', 'role', 'disetujui'])
+        // karyawan baru wajib menunggu ACC Owner; Owner/Customer/Developer tidak memakai field ini
+        && (request.resource.data.role in ['Admin', 'Packing', 'Gudang']
+            ? request.resource.data.get('disetujui', null) == false
+            : !('disetujui' in request.resource.data))
         && (!(request.resource.data.role in ['Owner', 'Developer'])
             || exists(/databases/$(database)/documents/ownerClaims/$(uid)));
     }

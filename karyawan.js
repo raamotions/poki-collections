@@ -263,18 +263,43 @@
   }
 
   // Developer melihat semua akun (Owner, karyawan, pelanggan); hanya tampilan, tidak ada tombol ubah
-  let sayaRole = '';
+  let sayaRole = '', akunSemua = [];
   const URUT_AKUN = { Owner: 0, Admin: 1, Packing: 2, Gudang: 3, Customer: 4 };
+  // Pendaftar karyawan yang menunggu ACC: tombol Setujui/Tolak hanya untuk Owner
+  function kartuMenunggu(l) {
+    const owner = sayaRole === 'Owner';
+    if (!l.length && !owner) return '';
+    return `<section class="card" id="kartuAcc"><h2>Menunggu ACC${l.length ? ` (${l.length})` : ''}</h2>
+      ${l.length ? l.map(x => `<div class="kary akun-baris"><div class="kary-atas"><div><b>${esc(x.nama)}</b> <span class="tag">${esc(x.role)}</span><small>@${esc(x.username || '-')}</small></div></div>
+        ${owner ? `<div class="actions"><button type="button" class="btn btn-primary btn-small" data-acc="${esc(x.id)}">Setujui</button><button type="button" class="btn btn-danger btn-small" data-tolak="${esc(x.id)}">Tolak</button></div>`
+        : '<small>Hanya Owner yang bisa menyetujui.</small>'}</div>`).join('')
+      : '<p class="notice">Tidak ada pendaftar karyawan yang menunggu.</p>'}
+      <p class="hint">Karyawan yang baru mendaftar belum bisa masuk ke Poki sebelum Owner menyetujui. Tolak = akun dihapus.</p></section>`;
+  }
+
+  // Developer menghapus akun apa pun dari daftar Semua akun. Data terkait karyawan/Owner ikut dibersihkan.
+  async function hapusAkun(x) {
+    const ref = [], ambilSemua = async q => (await q.get()).forEach(d => ref.push(d.ref));
+    if (STAF.includes(x.role)) {
+      await Promise.all([ambilSemua(db().collection(`absensi/${x.id}/hari`)), ambilSemua(db().collection(`harian/${x.id}/hari`)), ambilSemua(db().collection(`pakai/${x.id}/hari`)),
+        ambilSemua(db().collection('surat').where('uid', '==', x.id)), ambilSemua(db().collection('pencairan').where('uid', '==', x.id)), ambilSemua(db().collection('fingerPin').where('uid', '==', x.id))]);
+      ref.push(...['gaji', 'bonus', 'jadwal', 'stats', 'presence'].map(c => db().doc(`${c}/${x.id}`)));
+    } else if (x.role === 'Owner') ref.push(db().doc(`owners/${x.id}`));
+    for (let i = 0; i < ref.length; i += 400) { const b = db().batch(); ref.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+    await db().doc(`users/${x.id}`).delete(); // terakhir, supaya bila gagal di tengah jalan akun masih bisa dihapus ulang
+  }
+
   function kartuSemuaAkun(snap) {
     if (!snap) return '<section class="card"><h2>Semua akun</h2><p class="notice">Daftar akun gagal dimuat. Cek internet dan Publish Rules terbaru.</p></section>';
-    const l = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.role !== 'Developer')
+    const l = akunSemua = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.role !== 'Developer')
       .sort((a, b) => (URUT_AKUN[a.role] ?? 9) - (URUT_AKUN[b.role] ?? 9) || String(a.nama).localeCompare(String(b.nama)));
     const grup = fn => l.filter(fn), owner = grup(x => x.role === 'Owner'), staf = grup(x => STAF.includes(x.role)), plg = grup(x => x.role === 'Customer');
-    const baris = x => `<div class="kary akun-baris"><div class="kary-atas"><div><b>${esc(x.nama)}</b> <span class="tag">${esc(x.role)}</span>${x.aktif === false ? ' <span class="tag">Akses dicabut</span>' : ''}
-      <small>@${esc(x.username || '-')}${x.roleLain?.length ? ' · role tambahan: ' + esc(x.roleLain.join(', ')) : ''}</small></div></div></div>`;
+    const baris = x => `<div class="kary akun-baris"><div class="kary-atas"><div><b>${esc(x.nama)}</b> <span class="tag">${esc(x.role)}</span>${x.aktif === false ? ' <span class="tag">Akses dicabut</span>' : ''}${x.disetujui === false ? ' <span class="tag">Menunggu ACC Owner</span>' : ''}
+      <small>@${esc(x.username || '-')}${x.roleLain?.length ? ' · role tambahan: ' + esc(x.roleLain.join(', ')) : ''}</small></div>
+      <button type="button" class="btn btn-danger btn-small akun-hapus" data-hapus-akun="${esc(x.id)}">Hapus</button></div></div>`;
     const bag = (judul, isi) => isi.length ? `<h3 class="rg-judul">${judul} (${isi.length})</h3>${isi.map(baris).join('')}` : '';
     return `<section class="card" id="semuaAkun"><h2>Semua akun (${l.length})</h2>
-      <p class="hint">Tampilan Developer: ${owner.length} Owner, ${staf.length} karyawan, ${plg.length} pelanggan. Mengelola gaji, absensi, dan akses karyawan ada di bagian bawah.</p>
+      <p class="hint">Tampilan Developer: ${owner.length} Owner, ${staf.length} karyawan, ${plg.length} pelanggan. Tombol Hapus menghapus akun beserta datanya dan tidak bisa dibatalkan. Gaji, absensi, dan akses karyawan ada di bagian bawah.</p>
       ${bag('Owner', owner)}${bag('Karyawan', staf)}
       ${plg.length ? `<details><summary>Pelanggan (${plg.length})</summary>${plg.map(baris).join('')}</details>` : ''}
       ${l.length ? '' : '<p class="notice">Belum ada akun.</p>'}</section>`;
@@ -289,9 +314,10 @@
       db().collection('fingerPin').get().catch(() => ({ docs: [] })), dev ? db().collection('users').get().catch(() => null) : null]);
     pinData = pn.docs.map(d => ({ pin: d.id, uid: d.data().uid }));
     jadwal = { ...bawaan, ...j.data() };
-    data = await Promise.all(u.docs.map(d => ambil(d.id, d.data())));
+    const menunggu = u.docs.filter(d => d.data().disetujui === false).map(d => ({ id: d.id, ...d.data() }));
+    data = await Promise.all(u.docs.filter(d => d.data().disetujui !== false).map(d => ambil(d.id, d.data())));
     const cek = (kelas, nilai, label, on) => `<label class="cb"><input type="checkbox" class="${kelas}" value="${nilai}" ${on ? 'checked' : ''}>${label}</label>`;
-    wadah.innerHTML = `<div id="bosBox">${dev ? kartuSemuaAkun(semuaAkun) : ''}<datalist id="jenisBonus"><option>Kerajinan</option><option>Penjualan</option><option>Lembur</option></datalist>
+    wadah.innerHTML = `<div id="bosBox">${kartuMenunggu(menunggu)}${dev ? kartuSemuaAkun(semuaAkun) : ''}<datalist id="jenisBonus"><option>Kerajinan</option><option>Penjualan</option><option>Lembur</option></datalist>
       <section class="card"><h2>Absen fingerprint</h2>
         <label>Tanggal <input type="date" id="fgTgl" value="${hariIni()}"></label>
         <p class="hint" id="fgRingkas"></p><div class="table-wrap" id="fgDaftar"><p class="notice">Memuat…</p></div>
@@ -360,6 +386,32 @@
       if (e.target.classList.contains('semua')) box.querySelectorAll('.pilih').forEach(x => { x.checked = e.target.checked; });
     });
     box.addEventListener('click', async e => {
+      const acc = e.target.closest('button[data-acc], button[data-tolak]');
+      if (acc) {
+        if (sayaRole !== 'Owner') return; // Developer tidak bisa ACC
+        const id = acc.dataset.acc || acc.dataset.tolak, x = menunggu.find(m => m.id === id);
+        if (!x) return;
+        if (acc.dataset.tolak && !await window.poki.popTanya(`Tolak dan hapus pendaftaran ${x.nama} (${x.role})?`)) return;
+        acc.disabled = true;
+        try {
+          if (acc.dataset.acc) await db().doc(`users/${id}`).update({ disetujui: true });
+          else await db().doc(`users/${id}`).delete();
+          window.pokiCatat?.(acc.dataset.acc ? 'edit' : 'hapus', 'Pendaftaran karyawan', `${x.nama} (${x.role}) ${acc.dataset.acc ? 'disetujui' : 'ditolak'}`);
+          window.poki.toast(acc.dataset.acc ? `${x.nama} disetujui 🎉` : 'Pendaftaran ditolak.');
+          return ulang();
+        } catch (err) { window.poki.toast('Gagal. Cek internet dan publish Rules terbaru.'); acc.disabled = false; }
+        return;
+      }
+      const hapus = e.target.closest('button[data-hapus-akun]');
+      if (hapus) {
+        if (sayaRole !== 'Developer') return;
+        const x = akunSemua.find(a => a.id === hapus.dataset.hapusAkun);
+        if (!x || !await window.poki.popTanya(`Hapus akun ${x.nama} (${x.role})? Data terkait ikut terhapus dan tidak bisa dibatalkan.`)) return;
+        hapus.disabled = true;
+        try { await hapusAkun(x); window.poki.toast('Akun dihapus.'); return ulang(); }
+        catch (err) { window.poki.toast('Gagal menghapus. Publish Rules terbaru dulu.'); hapus.disabled = false; }
+        return;
+      }
       const hr = e.target.closest('button[data-tgl]');
       if (hr) return bukaHari(hr.dataset.tgl, ulang);
       const b = e.target.closest('button[data-aksi]');
@@ -511,6 +563,7 @@
     stopFg?.(); stopFg = null; stopAkt?.(); clearInterval(stopTik); stopLive?.();
     const p = e.detail;
     sayaRole = p?.role || '';
+    if (p?.role === 'Owner') db().collection('users').where('disetujui', '==', false).get().then(q => { if (q.size) window.poki.toast(`${q.size} pendaftar karyawan menunggu ACC kamu (menu Profil)`); }).catch(() => {});
     izin = p && STAF.includes(p.role) && Array.isArray(p.menu) ? p.menu : null;
     document.querySelectorAll('.sidebar a[data-view]').forEach(a => { a.style.display = !izin || izin.includes(a.dataset.view) ? '' : 'none'; });
     document.querySelectorAll('.sidebar .sb-sub').forEach(s => {

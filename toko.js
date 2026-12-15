@@ -115,6 +115,44 @@
     });
   }
 
+  /* ---------- Banner geser (halaman belanja) dan kelolanya (Marketplace) ---------- */
+  let banner = [], stopBn = null, bnFoto = '', bnWaktu = null;
+  const colBn = () => firebase.firestore().collection('banner');
+  const bnPesan = t => { $('bnPesan').textContent = t; };
+  const bnAktif = () => banner.filter(b => b.tampil && b.foto?.startsWith('data:image/'));
+
+  function bnGeser(i) {
+    const t = $('bnTrack'), w = t.clientWidth;
+    if (w > 0) t.scrollTo({ left: w * i, behavior: 'smooth' });
+  }
+  function bnIndeks() { const t = $('bnTrack'); return t.clientWidth ? Math.round(t.scrollLeft / t.clientWidth) : 0; }
+  function bnMulai() {
+    clearInterval(bnWaktu); bnWaktu = null;
+    if (bnAktif().length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    bnWaktu = setInterval(() => {
+      if (document.hidden || $('view-toko').hidden) return;
+      bnGeser((bnIndeks() + 1) % bnAktif().length);
+    }, 4500);
+  }
+  function renderBanner() {
+    const l = bnAktif(), t = $('bnTrack');
+    $('bnSlider').hidden = !l.length;
+    t.innerHTML = l.map(b => `<figure class="bn-slide"><img src="${esc(b.foto)}" alt="${esc(b.teks || 'Banner')}">${b.teks ? `<figcaption>${esc(b.teks)}</figcaption>` : ''}</figure>`).join('');
+    $('bnDots').innerHTML = l.length > 1 ? l.map((_, i) => `<button type="button" data-i="${i}" aria-label="Banner ${i + 1}"></button>`).join('') : '';
+    bnTitik(); bnMulai();
+    // daftar kelola
+    $('bnDaftar').innerHTML = banner.map((b, i) => `<div class="bn-item" data-id="${esc(b.id)}">
+      ${b.foto?.startsWith('data:image/') ? `<img src="${esc(b.foto)}" alt="">` : '<span></span>'}
+      <div><b>${esc(b.teks || 'Tanpa teks')}</b><br><small>${b.tampil ? 'Tampil' : 'Disembunyikan'} · urutan ${i + 1}</small></div>
+      <div class="actions"><button type="button" class="btn btn-ghost btn-small" data-bn="naik"${i === 0 ? ' disabled' : ''} aria-label="Naikkan">↑</button><button type="button" class="btn btn-ghost btn-small" data-bn="turun"${i === banner.length - 1 ? ' disabled' : ''} aria-label="Turunkan">↓</button>
+      <button type="button" class="btn btn-ghost btn-small" data-bn="tampil">${b.tampil ? 'Sembunyikan' : 'Tampilkan'}</button><button type="button" class="btn btn-danger btn-small" data-bn="hapus">Hapus</button></div></div>`).join('')
+      || '<p class="hint">Belum ada banner. Halaman belanja tanpa banner.</p>';
+  }
+  function bnTitik() {
+    const i = bnIndeks();
+    $('bnDots').querySelectorAll('button').forEach((b, j) => b.classList.toggle('aktif', j === i));
+  }
+
   function render() {
     const cari = $('tkCari').value.trim().toLowerCase();
     const tampil = produk.filter(p => p.tampil && `${p.nama} ${p.kategori} ${p.sku || ''}`.toLowerCase().includes(cari));
@@ -126,6 +164,8 @@
   }
 
   document.addEventListener('poki-masuk', e => {
+    stopBn?.(); stopBn = null; banner = []; renderBanner();
+    if (e.detail) stopBn = colBn().onSnapshot(s => { banner = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.urut ?? 0) - (b.urut ?? 0)); renderBanner(); }, () => {});
     stop?.(); stop = null; produk = []; saya = e.detail; muatKeranjang(); simpanKeranjang(); render();
     if (e.detail) stop = col().onSnapshot(
       s => { produk = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.nama.localeCompare(b.nama)); render(); },
@@ -133,6 +173,56 @@
   });
   $('tkCari').addEventListener('input', render);
   $('btnKeranjang').addEventListener('click', bukaKeranjang);
+  $('bnTrack').addEventListener('scroll', bnTitik, { passive: true });
+  $('bnDots').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { bnGeser(Number(b.dataset.i)); bnMulai(); } });
+  // sentuh atau arahkan kursor = jeda geser otomatis
+  $('bnSlider').addEventListener('pointerenter', () => { clearInterval(bnWaktu); bnWaktu = null; });
+  $('bnSlider').addEventListener('pointerleave', bnMulai);
+  $('bnSlider').addEventListener('touchend', () => setTimeout(bnMulai, 3000), { passive: true });
+
+  // upload gambar banner: dipotong rasio 3:1 dan diperkecil supaya muat di satu dokumen Firestore
+  $('bnFoto').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const img = await createImageBitmap(f), W = 1200, H = 400, r = Math.max(W / img.width, H / img.height);
+      const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+      g.drawImage(img, (W - img.width * r) / 2, (H - img.height * r) / 2, img.width * r, img.height * r);
+      bnFoto = c.toDataURL('image/jpeg', 0.75);
+      $('bnPratinjau').src = bnFoto; $('bnPratinjau').hidden = false; bnPesan('');
+    } catch (err) { bnFoto = ''; bnPesan('Gambar tidak bisa dibaca. Pakai JPG atau PNG.'); }
+  });
+  $('bnTambah').addEventListener('click', async () => {
+    if (!window.firebase?.apps.length) return bnPesan('Firebase belum disambungkan.');
+    if (!bnFoto) return bnPesan('Pilih gambar banner dulu.');
+    $('bnTambah').disabled = true; bnPesan('Menyimpan…');
+    try {
+      await Promise.race([colBn().add({ foto: bnFoto, teks: $('bnTeks').value.trim(), tampil: true, urut: banner.reduce((m, b) => Math.max(m, b.urut ?? 0), 0) + 1 }),
+        new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]);
+      bnFoto = ''; $('bnFoto').value = ''; $('bnTeks').value = ''; $('bnPratinjau').hidden = true; bnPesan('');
+      window.poki.toast('Banner ditambahkan 🎉');
+    } catch (err) { bnPesan(err.code === 'permission-denied' ? 'Gagal: akun ini belum diizinkan mengubah banner. Publish Rules terbaru.' : 'Gagal menyimpan. Cek koneksi internet.'); }
+    $('bnTambah').disabled = false;
+  });
+  $('bnDaftar').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-bn]'), i = banner.findIndex(x => x.id === b?.closest('.bn-item')?.dataset.id);
+    if (!b || i < 0) return;
+    const x = banner[i];
+    try {
+      if (b.dataset.bn === 'hapus') { if (await window.poki.popTanya('Hapus banner ini?')) await colBn().doc(x.id).delete(); }
+      else if (b.dataset.bn === 'tampil') await colBn().doc(x.id).update({ tampil: !x.tampil });
+      else {
+        const y = banner[i + (b.dataset.bn === 'naik' ? -1 : 1)];
+        if (!y) return;
+        // tukar urutan; nilai dibuat berbeda dulu bila kebetulan sama
+        const [u1, u2] = (x.urut ?? i) === (y.urut ?? 0) ? [i, i + (b.dataset.bn === 'naik' ? -1 : 1)] : [x.urut, y.urut];
+        const bt = firebase.firestore().batch();
+        bt.update(colBn().doc(x.id), { urut: u2 }); bt.update(colBn().doc(y.id), { urut: u1 });
+        await bt.commit();
+      }
+    } catch (err) { window.poki.toast('Gagal mengubah banner.'); }
+  });
   $('tkGrid').addEventListener('click', e => {
     const pesan_ = e.target.closest('[data-pesan]');
     if (pesan_) { e.stopPropagation(); const p = produk.find(x => x.id === pesan_.dataset.pesan); if (p) tambahKeranjang(p); return; }

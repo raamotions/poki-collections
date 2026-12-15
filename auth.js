@@ -2,6 +2,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const SESI = 'poki-sesi';
+  const STAF = ['Admin', 'Packing', 'Gudang'];
   let daftar = false, sibuk = false, auth, db;
   const CFG = window.FIREBASE_CONFIG || {};
   const pesan = (t, jenis = 'gagal') => {
@@ -75,10 +76,18 @@
       if (daftar) {
         baru = (await batas(auth.createUserWithEmailAndPassword(email, pass))).user;
         if (role === 'Owner') await batas(db.doc(`ownerClaims/${baru.uid}`).set({ kode }));
-        await batas(db.doc(`users/${baru.uid}`).set({ nama, username: user, role }));
-        pesan('Akun berhasil dibuat!', 'sukses');
+        const staf = STAF.includes(role);
+        await batas(db.doc(`users/${baru.uid}`).set({ nama, username: user, role, ...(staf ? { disetujui: false } : {}) }));
         sibuk = false;
-        await muatProfil(baru);
+        if (staf) {
+          // karyawan baru belum boleh masuk sebelum di-ACC Owner
+          await auth.signOut();
+          $('btnGanti').click(); // kembali ke form Masuk
+          pesan('Pendaftaran berhasil. Akun menunggu ACC Owner, setelah itu baru bisa masuk.', 'sukses');
+        } else {
+          pesan('Akun berhasil dibuat!', 'sukses');
+          await muatProfil(baru); // Customer langsung masuk ke halaman belanja
+        }
       } else {
         sibuk = false;
         await batas(auth.signInWithEmailAndPassword(email, pass));
@@ -100,6 +109,7 @@
       p = d.exists ? { ...d.data(), uid: u.uid } : null;
     } catch (e) { /* offline: pakai sesi tersimpan */ }
     if (p?.aktif === false) { await auth.signOut(); return pesan('Akses akun ini sudah dicabut oleh Owner.'); }
+    if (p && STAF.includes(p.role) && p.disetujui === false) { await auth.signOut(); return pesan('Akun ini belum di-ACC Owner. Tunggu persetujuan Owner, lalu masuk lagi.'); }
     if (!p) { await auth.signOut(); return pesan('Profil akun tidak ditemukan. Akun ini mungkin sudah dihapus Owner, atau Firestore/Rules belum siap.'); }
     try { localStorage.setItem(SESI, JSON.stringify(p)); } catch (e) { /* abaikan */ }
     masuk(p);
