@@ -5,13 +5,13 @@
   const MENU = { hitung: 'Kalkulator', rules: 'Rules', data: 'Data Barang', po: 'Pembuatan PO', scan: 'Scan Retur', pkscan: 'Scan Barang', packing: 'Packing List', db: 'Database Produk', jual: 'Penjualan', admin: 'Profil & Backup', mp: 'Marketplace', toko: 'Etalase' };
   const db = () => firebase.firestore();
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const rp = n => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
+  const rp = n => (n < 0 ? '-Rp' : 'Rp') + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
   const angka = t => Number(String(t).replace(/\D/g, ''));
   const menit = t => { const [j, m] = t.split(':').map(Number); return j * 60 + m; };
   const jm = n => `${Math.floor(n / 60)}j ${Math.round(n % 60)}m`;
   const jam = d => d ? d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-';
   let bulan = new Date().toLocaleDateString('en-CA').slice(0, 7), jadwal, data = [];
-  let stopFg = null, fgLog = [], pinData = []; // fingerprint: langganan log, log hari terpilih, pemetaan PIN
+  let stopAkt = null, stopTik = null, stopFg = null, fgLog = [], pinData = []; // fingerprint: langganan log, log hari terpilih, pemetaan PIN
 
   const hariIni = () => new Date().toLocaleDateString('en-CA');
   const tanggal = () => { const [y, m] = bulan.split('-').map(Number); return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${bulan}-${String(i + 1).padStart(2, '0')}`); };
@@ -182,7 +182,40 @@
     el.querySelector('.kInfo').textContent = ikut ? infoToko() : tipe === 'sendiri' ? 'Atur hari dan jam kerja khusus karyawan ini.' : 'Freelance tidak memakai jadwal tetap; jam dihitung dari absensi.';
   }
 
+  /* Aktivitas web karyawan: status online, terakhir dibuka, grafik menit aktif per jam (langsung, via onSnapshot) */
+  const dua = n => String(n).padStart(2, '0');
+  function aktMulai(box) {
+    stopAkt?.(); clearInterval(stopTik);
+    const tgl = $('aktTgl').value || hariIni(), pres = {}, pakai = {}, subs = [];
+    const dot = () => {
+      let on = 0;
+      for (const k of data) {
+        const last = pres[k.id]?.last?.toDate?.(), aktif = !!last && Date.now() - last < 150000, d = box.querySelector(`[data-dot="${k.id}"]`);
+        if (!d) continue;
+        on += aktif;
+        d.className = 'dot ' + (aktif ? 'on' : 'off');
+        d.title = aktif ? 'Sedang membuka web' : 'Tidak sedang membuka web';
+        box.querySelector(`[data-status="${k.id}"]`).textContent = aktif ? 'Sedang aktif di web' : last ? `Terakhir dibuka ${last.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Belum pernah membuka web';
+      }
+      $('aktRingkas').textContent = `${on} dari ${data.length} karyawan sedang aktif.`;
+    };
+    const grafik = id => {
+      const el = box.querySelector(`[data-grafik="${id}"]`);
+      if (!el) return;
+      const p = pakai[id] || {}, n = Array.from({ length: 24 }, (_, i) => Math.min(60, p['h' + dua(i)] || 0)), jamKini = new Date().getHours();
+      el.innerHTML = `<div class="gf-bar">${n.map((v, i) => `<span class="${tgl === hariIni() && i === jamKini ? 'kini' : ''}" title="${dua(i)}.00 — ${v} menit aktif" style="height:${v ? Math.max(8, v / 60 * 100) : 2}%"></span>`).join('')}</div>
+        <div class="gf-sumbu">${[0, 6, 12, 18, 23].map(h => `<span>${dua(h)}</span>`).join('')}</div><small>Total aktif ${jm(n.reduce((a, b) => a + b, 0))} pada ${tgl}</small>`;
+    };
+    subs.push(db().collection('presence').onSnapshot(s => { s.docs.forEach(d => { pres[d.id] = d.data({ serverTimestamps: 'estimate' }); }); dot(); },
+      () => { $('aktRingkas').textContent = 'Aktivitas gagal dimuat. Publish Rules terbaru.'; }));
+    for (const k of data) subs.push(db().doc(`pakai/${k.id}/hari/${tgl}`).onSnapshot(s => { pakai[k.id] = s.data() || {}; grafik(k.id); }, () => {}));
+    data.forEach(k => grafik(k.id));
+    stopTik = setInterval(() => { if (!document.body.contains(box)) { stopAkt?.(); clearInterval(stopTik); } else dot(); }, 15000);
+    stopAkt = () => { subs.forEach(u => u()); stopAkt = null; };
+  }
+
   window.pokiBos = async (wadah, bawaan) => {
+    stopAkt?.(); clearInterval(stopTik);
     const [j, u, pn] = await Promise.all([db().doc('config/jadwal').get(), db().collection('users').where('role', 'in', STAF).get(),
       db().collection('fingerPin').get().catch(() => ({ docs: [] }))]);
     pinData = pn.docs.map(d => ({ pin: d.id, uid: d.data().uid }));
@@ -201,6 +234,15 @@
         ${HARI.map((h, i) => `<div class="jd-hari">${cek('jdHari', i, h, jadwal.hari.includes(i))}<input type="time" class="jdM" data-d="${i}" aria-label="Jam masuk ${h}" value="${jadwal.khusus?.[i]?.masuk || ''}"><input type="time" class="jdP" data-d="${i}" aria-label="Jam pulang ${h}" value="${jadwal.khusus?.[i]?.pulang || ''}"></div>`).join('')}
         <button class="btn btn-ghost" data-aksi="jadwal">Simpan jam kerja</button></section>
       <section class="card"><h2>Kalender</h2>${kalender((t, n) => `<button type="button" data-tgl="${t}" class="${t === hariIni() ? 'kini' : ''}">${n}<em>${data.filter(k => k.hari[t].hadir).length || ''}</em></button>`)}<p class="hint">Ketuk tanggal untuk mengatur lembur, cuti, atau sakit. Angka kecil = jumlah yang masuk.</p></section>
+      <section class="card" id="aktBox"><h2>Aktivitas web karyawan</h2>
+        <label>Tanggal grafik <input type="date" id="aktTgl" value="${hariIni()}"></label>
+        <p class="hint" id="aktRingkas"></p>
+        ${data.map(k => `<div class="kary akt" data-akt="${esc(k.id)}">
+          <div class="kary-atas"><span class="dot" data-dot="${esc(k.id)}" role="img" aria-label="Status"></span>
+            <div><b>${esc(k.nama)}</b> <span class="tag">${esc(k.role)}</span>${k.aktif === false ? ' <span class="tag">Akses dicabut</span>' : ''}
+              <small data-status="${esc(k.id)}">Memuat…</small></div></div>
+          <div class="grafik" data-grafik="${esc(k.id)}"></div></div>`).join('') || '<p class="notice">Belum ada karyawan terdaftar.</p>'}
+        <p class="hint">Batang = menit aktif dalam satu jam (maksimal 60). Bulatan hijau = sedang membuka web, merah = tidak. Diperbarui langsung.</p></section>
       <section class="card"><h2>Karyawan (${data.length})</h2>
         <label>Periode <input type="month" id="bosBulan" value="${bulan}"></label>
         <div class="pilihan">${cek('semua', '', 'Pilih semua', false)}<button class="btn btn-primary btn-small" data-aksi="slipPilih">Unduh slip terpilih</button></div>
@@ -233,6 +275,8 @@
     box.querySelectorAll('.kary[data-i]').forEach(terapkanJadwal);
     $('fgTgl').addEventListener('change', fgMulai);
     fgMulai();
+    aktMulai(box);
+    $('aktTgl').addEventListener('change', () => aktMulai(box));
     box.addEventListener('change', e => {
       if (e.target.id === 'bosBulan' && e.target.value) { bulan = e.target.value; ulang(); }
       if (e.target.classList.contains('kTipe')) terapkanJadwal(e.target.closest('.kary'));
@@ -329,9 +373,9 @@
       } else {
         if (!await window.poki.popTanya(`Hapus karyawan ${k.nama} beserta absensi, gaji, bonus, dan suratnya? Tidak bisa dibatalkan.`)) { b.disabled = false; return; }
         const ref = [], ambilSemua = async q => (await q.get()).forEach(d => ref.push(d.ref));
-        await Promise.all([ambilSemua(db().collection(`absensi/${k.id}/hari`)), ambilSemua(db().collection(`harian/${k.id}/hari`)), ambilSemua(db().collection('surat').where('uid', '==', k.id))]);
+        await Promise.all([ambilSemua(db().collection(`absensi/${k.id}/hari`)), ambilSemua(db().collection(`harian/${k.id}/hari`)), ambilSemua(db().collection(`pakai/${k.id}/hari`)), ambilSemua(db().collection('surat').where('uid', '==', k.id))]);
         const pin = pinData.find(p => p.uid === k.id)?.pin;
-        ref.push(...['gaji', 'bonus', 'jadwal', 'stats'].map(c => db().doc(`${c}/${k.id}`)), ...(pin ? [db().doc(`fingerPin/${pin}`)] : []));
+        ref.push(...['gaji', 'bonus', 'jadwal', 'stats', 'presence'].map(c => db().doc(`${c}/${k.id}`)), ...(pin ? [db().doc(`fingerPin/${pin}`)] : []));
         for (let i = 0; i < ref.length; i += 400) { const x = db().batch(); ref.slice(i, i + 400).forEach(r => x.delete(r)); await x.commit(); }
         await db().doc(`users/${k.id}`).delete(); // terakhir, supaya bila gagal di tengah jalan akun masih bisa dihapus ulang
         window.pokiCatat?.('hapus', 'Karyawan', `${k.nama} (${k.role}) dihapus`);
@@ -374,7 +418,7 @@
     if (izin && v !== 'profil' && !izin.includes(v)) location.hash = izin[0] || 'profil';
   }
   document.addEventListener('poki-masuk', e => {
-    stopFg?.(); stopFg = null;
+    stopFg?.(); stopFg = null; stopAkt?.(); clearInterval(stopTik);
     const p = e.detail;
     izin = p && STAF.includes(p.role) && Array.isArray(p.menu) ? p.menu : null;
     document.querySelectorAll('.sidebar a[data-view]').forEach(a => { a.style.display = !izin || izin.includes(a.dataset.view) ? '' : 'none'; });

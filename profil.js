@@ -10,7 +10,7 @@
   const bulanKey = () => tglKey(new Date()).slice(0, 7);
   const menit = t => { const [j, m] = t.split(':').map(Number); return j * 60 + m; };
   const menitHari = d => d.getHours() * 60 + d.getMinutes();
-  const rp = n => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
+  const rp = n => (n < 0 ? '-Rp' : 'Rp') + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const isiAvatar = el => {
     const ada = saya?.foto?.startsWith('data:image/');

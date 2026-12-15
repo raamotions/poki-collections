@@ -4,7 +4,7 @@
   const db = () => firebase.firestore();
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const BOS = ['Owner', 'Developer'];
-  const rp = n => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
+  const rp = n => (n < 0 ? '-Rp' : 'Rp') + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
   // nomor WhatsApp -> format internasional tanpa tanda (62812...)
   const noWa = t => { const n = String(t ?? '').replace(/\D/g, ''); return n.startsWith('0') ? '62' + n.slice(1) : n.startsWith('8') ? '62' + n : n; };
   const waValid = n => /^62\d{8,13}$/.test(n);
@@ -57,15 +57,13 @@
       const perbarui = () => {
         const n = nilai();
         info.innerHTML = !n ? '' : sisa == null ? `Kasbon: <b>${rp(n)}</b>`
-          : n > sisa ? `<span class="tag merah">Melebihi Gaji Didapat</span> Maksimal ${rp(Math.max(0, sisa))}.`
-          : `Kasbon <b>${rp(n)}</b>. Gaji didapat jadi <b>${rp(sisa - n)}</b>.`;
+          : `Kasbon <b>${rp(n)}</b>. Gaji didapat jadi <b>${rp(sisa - n)}</b>${sisa - n < 0 ? ' (minus)' : ''}.`;
       };
       kf.elements.nominal.addEventListener('input', e => { const n = e.target.value.replace(/\D/g, '').replace(/^0+/, ''); e.target.value = n ? 'Rp ' + Number(n).toLocaleString('id-ID') : ''; perbarui(); });
       kf.addEventListener('submit', async e => {
         e.preventDefault();
         const nominal = nilai(), ket = kf.elements.ket.value.trim(), ow = owners.find(x => x.id === kf.elements.ke.value);
         if (!(nominal > 0)) return window.poki.toast('Isi nominal kasbon.');
-        if (sisa != null && nominal > Math.max(0, sisa)) return window.poki.toast(`Kasbon melebihi Gaji Didapat (${rp(Math.max(0, sisa))}).`);
         const url = !ow?.wa ? '' : `https://wa.me/${ow.wa}?text=${encodeURIComponent(`Kak, ${orang.nama} ingin mengajukan Kasbon sebesar ${rp(nominal)}${ket ? `, alasan: ${ket}` : ''}. Terimakasih 🙏🏻`)}`;
         const tombol = kf.querySelector('.actions button'); tombol.disabled = true;
         const w = url ? window.open('', '_blank') : null; // dibuka sekarang (saat diketuk) supaya tidak diblokir browser; diarahkan ke WhatsApp setelah tersimpan

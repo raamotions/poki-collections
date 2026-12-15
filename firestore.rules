@@ -88,6 +88,18 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['kode', 't']);
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
+    // Aktivitas web karyawan (status online + menit aktif per jam). Hanya Admin/Packing/Gudang yang dicatat.
+    function stafAktif() { return akun().role in ['Admin', 'Packing', 'Gudang']; }
+    match /presence/{uid} {
+      allow read: if request.auth != null && bos();
+      allow create, update: if request.auth.uid == uid && stafAktif();
+      allow delete: if request.auth != null && (request.auth.uid == uid || bos());
+    }
+    match /pakai/{uid}/hari/{tgl} {
+      allow read: if request.auth != null && bos();
+      allow create, update: if request.auth.uid == uid && stafAktif();
+      allow delete: if request.auth != null && bos();
+    }
     match /etalase/{id} {
       allow read: if request.auth != null;
       // Owner langsung boleh; Admin harus diberi field disetujui = true lewat Console

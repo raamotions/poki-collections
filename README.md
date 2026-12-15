@@ -27,6 +27,9 @@ Sekarang `sinkron.js` menyalin data itu ke koleksi `bisnis`:
 - **Owner & Developer** (Profil → Karyawan → Kelola): edit nama, tambah/edit/hapus absensi, ubah jumlah scan, **Hapus karyawan ini** (menghapus profil, absensi, gaji, bonus, jadwal, surat). Akun login-nya tetap ada di Firebase Authentication; hapus manual di Console bila username ingin dipakai lagi. Data Barang, Retur, Scan Barang, PO, Penjualan, Database Produk, dan Kotak Surat bisa diedit/dihapus langsung di menunya masing-masing.
 - **Riwayat** (menu hanya untuk Owner & Developer): mencatat hapus, edit, unduh, cetak oleh karyawan dan Owner. Aktivitas Developer tidak dicatat. Menghapus riwayat meminta kode 4 digit, diperiksa Firestore Rules (ubah kode di `firestore.rules`, bagian `kodeRiwayat`). Data baru (mis. tiap resi scan) tidak dicatat; ubah `CATAT_TAMBAH` di `riwayat.js` bila ingin ikut dicatat.
 
+- **Aktivitas web karyawan** (Profil Owner/Developer): bulatan hijau = sedang membuka web, merah = tidak, plus waktu terakhir dibuka dan grafik batang menit aktif per jam (langsung). Dicatat `aktif.js` tiap menit selama tab terlihat, hanya untuk Admin/Packing/Gudang. Perlu Publish `firestore.rules` terbaru (koleksi `presence` dan `pakai`).
+- Kasbon boleh melebihi Gaji Didapat; hasilnya tampil minus.
+
 ## Menu
 Di PC, menu berada di bar atas. Di HP, sidebar kanan dibuka lewat tombol **Menu** di header.
 

@@ -435,3 +435,14 @@ a.btn{text-decoration:none}
 .kary .tabel-absen td .btn{margin-right:4px}
 .hapus-karyawan{margin-top:6px}
 .pop.lebar .pop-aksi,.pop.lebar .rg-total+.hint{margin-top:14px}
+
+/* ===== Aktivitas web karyawan ===== */
+.dot{flex:none;width:14px;height:14px;border-radius:50%;background:#dc2626;box-shadow:0 0 0 3px #fecaca}
+.dot.on{background:#16a34a;box-shadow:0 0 0 3px #bbf7d0;animation:denyut 2s infinite}
+@keyframes denyut{50%{box-shadow:0 0 0 6px #bbf7d033}}
+.grafik{margin-top:10px}
+.gf-bar{display:flex;align-items:flex-end;gap:2px;height:56px;padding:4px 4px 0;border-radius:10px;background:#fffaf4;border-bottom:2px solid var(--line)}
+.gf-bar span{flex:1;min-width:0;background:var(--orange);border-radius:3px 3px 0 0}
+.gf-bar span.kini{background:var(--green)}
+.gf-sumbu{display:flex;justify-content:space-between;font-size:.66rem;color:var(--muted);padding:2px 4px 0}
+.grafik small{display:block;margin-top:2px;color:var(--muted)}
