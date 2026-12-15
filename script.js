@@ -272,7 +272,7 @@ if (typeof document !== 'undefined') {
       if (!Number.isInteger(b.qty) || !Number.isInteger(b.isi)) return n + 'jumlah pesan dan isi per dus harus bilangan bulat.';
     }
     if (!(opsi.forwarder >= 0) || $('forwarder').value.trim() === '') return 'Isi biaya forwarder (boleh 0).';
-    if (opsi.mataUang === 'CNY' && !(opsi.kurs > 0)) return 'Isi kurs Yuan ke Rupiah.';
+    if (opsi.mataUang === 'CNY' && !(opsi.kurs > 0)) return 'Kurs Yuan belum tersedia. Tunggu kurs otomatis, atau tekan ↻ saat online.';
     if (!(opsi.dapat >= 0)) return 'Uang dapat tidak boleh minus.';
     return '';
   }
@@ -533,12 +533,58 @@ if (typeof document !== 'undefined') {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  /* ---------- Kurs Yuan otomatis ---------- */
+  const K_KURS = 'poki-kurs-cny'; // cache lokal saja, tidak ikut sinkron
+  const KURS_SUMBER = [
+    ['https://open.er-api.com/v6/latest/CNY', j => j?.rates?.IDR],
+    ['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/cny.json', j => j?.cny?.idr],
+    ['https://latest.currency-api.pages.dev/v1/currencies/cny.json', j => j?.cny?.idr]
+  ];
+  let kursManual = false, kursJalan = null;
+  const kursBaca = () => { try { return JSON.parse(localStorage.getItem(K_KURS)); } catch (e) { return null; } };
+  async function kursAmbil() {
+    for (const [url, ambil] of KURS_SUMBER) {
+      try {
+        const ac = new AbortController(), t = setTimeout(() => ac.abort(), 8000);
+        const r = await fetch(url, { signal: ac.signal, cache: 'no-store' });
+        clearTimeout(t);
+        const v = Number(ambil(await r.json()));
+        if (r.ok && Number.isFinite(v) && v > 100 && v < 100000) return Math.round(v * 100) / 100;
+      } catch (e) { /* coba sumber berikutnya */ }
+    }
+    return null;
+  }
+  const kursTgl = ms => new Date(ms).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  // paksa = tombol ↻ (abaikan cache dan kembali ke kurs otomatis)
+  async function kursOtomatis(paksa) {
+    if ($('mataUang').value !== 'CNY') return;
+    if (paksa) kursManual = false;
+    if (kursManual) return;
+    const info = $('kursInfo'), c = kursBaca();
+    const pasang = v => { $('kurs').value = String(v).replace('.', ','); formatUang($('kurs')); perbarui(); };
+    if (!paksa && c && Date.now() - c.waktu < 3600000) { pasang(c.nilai); info.textContent = `Kurs otomatis, diperbarui ${kursTgl(c.waktu)}.`; return; }
+    info.textContent = 'Mengambil kurs terbaru…';
+    const j = kursJalan = kursJalan || kursAmbil().finally(() => { kursJalan = null; });
+    const v = await j;
+    if (kursManual || $('mataUang').value !== 'CNY') return;
+    if (v) {
+      try { localStorage.setItem(K_KURS, JSON.stringify({ nilai: v, waktu: Date.now() })); } catch (e) { /* abaikan */ }
+      pasang(v); info.textContent = `Kurs otomatis, diperbarui ${kursTgl(Date.now())}.`;
+    } else if (c) {
+      pasang(c.nilai); info.textContent = `Tidak bisa ambil kurs terbaru (offline?). Memakai kurs terakhir (${kursTgl(c.waktu)}).`;
+    } else {
+      info.textContent = 'Tidak bisa ambil kurs otomatis (offline?). Ketik kurs manual, atau tekan ↻ saat online.';
+    }
+  }
+  $('btnKurs').addEventListener('click', () => kursOtomatis(true));
+
   function muat(barang, opsi = {}) {
     OPSI.forEach(id => $(id).value = opsi[id] ?? bawaan[id]);
     $('daftar').innerHTML = '';
     (barang.length ? barang : [{}]).forEach(tambah);
     formatSemua();
     perbarui();
+    kursManual = false; kursOtomatis();
   }
 
   $('hasilBarang').addEventListener('click', e => {
@@ -567,7 +613,8 @@ if (typeof document !== 'undefined') {
     if (t.classList.contains('rupiah')) formatRp(t);
     if (t.closest('#view-rules')) { aturInput(t); perbarui(); }
     else if (t.closest('#view-hitung')) {
-      if (t.id === 'mataUang') document.querySelectorAll('[data-k="harga"]').forEach(formatUang);
+      if (t.id === 'mataUang') { document.querySelectorAll('[data-k="harga"]').forEach(formatUang); kursOtomatis(); }
+      if (t.id === 'kurs' && t.matches(':focus')) { kursManual = true; $('kursInfo').textContent = 'Kurs diisi manual. Tekan ↻ untuk kembali ke kurs otomatis.'; }
       perbarui();
     } else if (t.closest('#view-po')) poInput(t);
     else if (t.closest('#view-db')) dbInput(t);
@@ -902,6 +949,7 @@ if (typeof document !== 'undefined') {
       $('mataUang').value = x.mata;
       $('wrapKurs').hidden = x.mata !== 'CNY';
       document.querySelectorAll('[data-k="harga"]').forEach(formatUang);
+      kursOtomatis();
     }
     if (bacaForm().every(formKosong)) $('daftar').innerHTML = '';
     tambah({ nama: x.nama, kategori: x.kategori, harga: angkaIn(x.harga), isi: angkaIn(x.isi), berat: angkaIn(x.berat), p: angkaIn(x.p), l: angkaIn(x.l), t: angkaIn(x.t) });
@@ -921,17 +969,14 @@ if (typeof document !== 'undefined') {
     const q = $('dbCari').value.trim().toLowerCase();
     const daftar = db.filter(x => !q || `${x.sku} ${x.nama} ${x.kategori} ${x.supplier}`.toLowerCase().includes(q));
     $('dbJumlah').textContent = db.length ? (q ? `${daftar.length} / ${db.length}` : String(db.length)) : '';
-    $('dbBody').innerHTML = daftar.length ? daftar.map(x => `<tr>
+    $('dbBody').innerHTML = daftar.length ? daftar.map(x => `<tr class="db-baris" data-id="${esc(x.id)}" tabindex="0" title="Klik untuk membuka">
       <td class="kiri"><button type="button" class="sku-salin" data-sku="${esc(x.sku)}" title="Klik untuk menyalin">${esc(x.sku)} ⧉</button></td><td class="kiri">${kodeSku(x.sku)}</td><td class="kiri"><div class="db-nama"><span class="db-foto"${fotoOk(x.foto) ? ` style="background-image:url(${esc(x.foto)})"` : ''}>${fotoOk(x.foto) ? '' : '🐶'}</span><span>${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))}</span></div></td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${adaExp(x.kategori) && x.exp ? `${tglTampil(x.exp)}${expLewat(x.exp) ? ' <span class="tag">Kedaluwarsa</span>' : ''}` : '–'}</td><td class="kiri">${esc(x.supplier || '–')}</td>
       <td class="kanan">${x.harga > 0 ? uangMata(x.harga, x.mata) : '–'}</td>
       <td class="kanan">${x.isi > 0 ? num(x.isi) : '–'}</td>
       <td class="kanan">${x.p > 0 && x.l > 0 && x.t > 0 ? `${num(x.p, 2)} × ${num(x.l, 2)} × ${num(x.t, 2)}` : '–'}</td>
       <td class="kanan">${x.berat > 0 ? num(kgKeGram(x.berat), 2) + ' g' : '–'}</td>
-      <td class="kanan"><button type="button" class="btn btn-primary btn-small" data-aksi="db-calc" data-id="${esc(x.id)}">Ke Kalkulator</button>
-        <button type="button" class="btn btn-ghost btn-small" data-aksi="db-label" data-id="${esc(x.id)}">Label</button>
-        <button type="button" class="btn btn-ghost btn-small" data-aksi="db-edit" data-id="${esc(x.id)}">Edit</button>
-        <button type="button" class="btn btn-danger btn-small" data-aksi="db-hapus" data-id="${esc(x.id)}">Hapus</button></td></tr>`).join('')
-      : `<tr><td colspan="11" class="kiri notice">${db.length ? 'Tidak ada yang cocok.' : 'Belum ada produk. Isi formulir atau pakai "Simpan ke Database" di Kalkulator.'}</td></tr>`;
+</tr>`).join('')
+      : `<tr><td colspan="10" class="kiri notice">${db.length ? 'Tidak ada yang cocok.' : 'Belum ada produk. Isi formulir atau pakai "Simpan ke Database" di Kalkulator.'}</td></tr>`;
   }
 
   /* ---------- Barcode (Code 128) dan QR untuk SKU ---------- */
@@ -1159,26 +1204,65 @@ if (typeof document !== 'undefined') {
     } catch (err) { $('dbPesan').textContent = 'Foto tidak terbaca. Pakai file JPG atau PNG.'; }
     dbFotoTampil();
   });
+  $('dbFotoPrev').addEventListener('click', () => $('dbFoto').click());
   $('btnDbFotoHapus').addEventListener('click', () => { dbFotoIsi = ''; $('dbFoto').value = ''; dbFotoTampil(); });
   $('btnDbBatal').addEventListener('click', () => { if (dbDialog) dbDialog.close(); else dbIsiForm(); });
   $('btnDbTambah').addEventListener('click', () => dbBukaPopup());
   $('btnDariDb').addEventListener('click', () => { if ($('dbPilih').value) dbKeKalkulator($('dbPilih').value); else toast('Pilih produk dulu.'); });
-  $('dbBody').addEventListener('click', async e => {
+  // Klik satu produk di daftar: popup detail berisi tombol Ke Kalkulator, Edit, Hapus
+  function dbBukaDetail(x) {
+    const d = document.createElement('dialog');
+    d.className = 'pop db-detail';
+    const baris = [
+      ['SKU', x.sku], ['Kategori', x.kategori],
+      adaExp(x.kategori) && x.exp ? ['Exp date', tglTampil(x.exp)] : null,
+      ['Supplier', x.supplier], ['Harga', x.harga > 0 ? uangMata(x.harga, x.mata) : ''],
+      ['Isi per dus', x.isi > 0 ? num(x.isi) + ' pcs' : ''],
+      ['Dimensi dus', x.p > 0 && x.l > 0 && x.t > 0 ? `${num(x.p, 2)} × ${num(x.l, 2)} × ${num(x.t, 2)} cm` : ''],
+      ['Berat per pcs', x.berat > 0 ? num(kgKeGram(x.berat), 2) + ' g' : '']
+    ].filter(Boolean).filter(r => r[1]);
+    d.innerHTML = `<button type="button" class="pop-x" data-tutup aria-label="Tutup">✕</button>
+      <span class="db-foto-besar"${fotoOk(x.foto) ? ` style="background-image:url(${esc(x.foto)})"` : ''}>${fotoOk(x.foto) ? '' : '🐶'}</span>
+      <h3></h3>
+      <dl>${baris.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <div class="db-detail-aksi">
+        <button type="button" class="btn btn-primary" data-aksi="db-calc">Ke Kalkulator</button>
+        <button type="button" class="btn btn-ghost" data-aksi="db-edit">Edit</button>
+        <button type="button" class="btn btn-danger" data-aksi="db-hapus">Hapus</button>
+      </div>`;
+    d.querySelector('h3').textContent = [x.nama, x.varian, x.warna].filter(Boolean).join(' · ');
+    d.addEventListener('click', async e => {
+      const b = e.target.closest('button[data-aksi]');
+      if (b) {
+        d.close();
+        if (b.dataset.aksi === 'db-calc') dbKeKalkulator(x.id);
+        else if (b.dataset.aksi === 'db-edit') dbBukaPopup(x);
+        else if (await popTanya(`Hapus "${x.nama}" dari Database Produk?`)) {
+          db = db.filter(y => y !== x);
+          tulis(K_DB, db);
+          if (dbEdit === x.id) dbIsiForm();
+          dbSegarkan();
+        }
+        return;
+      }
+      d.close(); // klik di mana saja (selain tombol aksi) menutup popup
+    });
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d);
+    d.showModal();
+  }
+
+  $('dbBody').addEventListener('click', e => {
     const kd = e.target.closest('.kode-bc, .kode-qr');
     if (kd?.dataset.sku) return bukaKode(kd.dataset.sku, kd.classList.contains('kode-qr') ? 'qr' : 'bc');
-    const b = e.target.closest('button[data-aksi]');
-    if (!b) return;
-    const x = db.find(d => String(d.id) === b.dataset.id);
-    if (!x) return;
-    if (b.dataset.aksi === 'db-calc') dbKeKalkulator(x.id);
-    else if (b.dataset.aksi === 'db-label') cetakLabel([x]);
-    else if (b.dataset.aksi === 'db-edit') dbBukaPopup(x);
-    else if (b.dataset.aksi === 'db-hapus' && await popTanya(`Hapus "${x.nama}" dari Database Produk?`)) {
-      db = db.filter(d => d !== x);
-      tulis(K_DB, db);
-      if (dbEdit === x.id) dbIsiForm();
-      dbSegarkan();
-    }
+    if (e.target.closest('.sku-salin')) return; // tombol salin SKU tetap hanya menyalin
+    const x = db.find(d => String(d.id) === e.target.closest('tr[data-id]')?.dataset.id);
+    if (x) dbBukaDetail(x);
+  });
+  $('dbBody').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.target.closest('button')) return;
+    const x = db.find(d => String(d.id) === e.target.closest('tr[data-id]')?.dataset.id);
+    if (x) dbBukaDetail(x);
   });
 
   /* ================= Pembuatan PO ================= */

@@ -468,3 +468,21 @@ a.btn{text-decoration:none}
 .foto-aksi{display:flex;flex-direction:column;gap:8px;min-width:0}
 .db-nama{display:flex;align-items:center;gap:8px}
 .db-foto{width:44px;height:44px;font-size:1.5rem;border-radius:12px}
+
+/* Foto produk: klik ikon untuk upload */
+button.foto-prev{border:2px dashed #ffd2a8;cursor:pointer;padding:0;font-family:inherit}
+button.foto-prev:hover{border-color:var(--orange)}
+/* Daftar produk: baris bisa diklik */
+.db-baris{cursor:pointer}
+.db-baris:hover td,.db-baris:focus-visible td{background:#fff3e6}
+/* Popup detail produk */
+.db-detail{position:relative;width:min(380px,92vw);max-height:90vh;overflow-y:auto;text-align:center}
+.db-detail .pop-x{position:absolute;top:10px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:var(--peach);color:var(--orange-dark);font-size:1rem;font-weight:800;cursor:pointer;line-height:1}
+.db-detail .pop-x:hover{background:#ffd9b8}
+.db-foto-besar{display:flex;align-items:center;justify-content:center;width:120px;height:120px;margin:6px auto 10px;font-size:3.6rem;background:var(--peach) center/cover no-repeat;border-radius:24px}
+.db-detail h3{margin:0 0 10px;font-size:1.1rem;overflow-wrap:anywhere}
+.db-detail dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 14px;text-align:left;font-size:.88rem}
+.db-detail dt{color:var(--muted)}.db-detail dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
+.db-detail-aksi{display:flex;flex-direction:column;gap:8px}
+.db-detail::backdrop{background:#3b1f0e66;backdrop-filter:blur(4px)}
+#kursInfo{display:block;margin-top:4px}

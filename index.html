@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=32">
+  <link rel="stylesheet" href="style.css?v=33">
 </head>
 <body class="terkunci">
   <div id="login">
@@ -73,8 +73,9 @@
                 <option value="CNY">Yuan China (¥)</option>
               </select>
             </label>
-            <label id="wrapKurs" hidden>Kurs 1 Yuan
-              <input id="kurs" class="uang" inputmode="decimal" placeholder="Rp 2.250">
+            <label id="wrapKurs" hidden>Kurs 1 Yuan (otomatis)
+              <span class="row"><input id="kurs" class="uang" inputmode="decimal" placeholder="mengambil kurs…"><button type="button" id="btnKurs" class="btn btn-ghost btn-small" title="Ambil kurs terbaru" aria-label="Ambil kurs terbaru">↻</button></span>
+              <small id="kursInfo" class="hint"></small>
             </label>
           </div>
         </section>
@@ -375,10 +376,11 @@
           <h2 id="dbJudul">Tambah produk</h2>
           <div class="grid">
             <div class="wide foto-box">
-              <span class="dim-title">Foto produk (opsional, kosong = ikon anjing 🐶)</span>
+              <span class="dim-title">Foto produk (opsional, klik ikon untuk upload, kosong = ikon anjing 🐶)</span>
               <div class="foto-row">
-                <span id="dbFotoPrev" class="foto-prev" aria-hidden="true">🐶</span>
-                <div class="foto-aksi"><input type="file" id="dbFoto" accept="image/*" aria-label="Upload foto produk"><button type="button" id="btnDbFotoHapus" class="btn btn-ghost btn-small" hidden>Hapus foto</button></div>
+                <button type="button" id="dbFotoPrev" class="foto-prev" aria-label="Klik untuk upload foto produk" title="Klik untuk upload foto">🐶</button>
+                <input type="file" id="dbFoto" accept="image/*" hidden>
+                <div class="foto-aksi"><button type="button" id="btnDbFotoHapus" class="btn btn-ghost btn-small" hidden>Hapus foto</button></div>
               </div>
             </div>
             <label class="wide">Nama produk <input id="dbNama" placeholder="mis. Mainan Anjing Balon"></label>
@@ -423,7 +425,7 @@
             <input id="dbCari" type="search" placeholder="Cari nama / SKU / supplier" aria-label="Cari produk">
           </div>
           <div class="table-wrap"><table>
-            <thead><tr><th class="kiri">SKU</th><th class="kiri">Barcode &amp; QR</th><th class="kiri">Nama</th><th class="kiri">Kategori</th><th class="kiri">Exp date</th><th class="kiri">Supplier</th><th class="kanan">Harga</th><th class="kanan">Isi/dus</th><th class="kanan">Dimensi (cm)</th><th class="kanan">Berat (g)</th><th class="kanan">Aksi</th></tr></thead>
+            <thead><tr><th class="kiri">SKU</th><th class="kiri">Barcode &amp; QR</th><th class="kiri">Nama</th><th class="kiri">Kategori</th><th class="kiri">Exp date</th><th class="kiri">Supplier</th><th class="kanan">Harga</th><th class="kanan">Isi/dus</th><th class="kanan">Dimensi (cm)</th><th class="kanan">Berat (g)</th></tr></thead>
             <tbody id="dbBody"></tbody>
           </table></div>
         </section>
@@ -567,7 +569,7 @@
   </dialog>
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/JsBarcode.min.js"></script>
-  <script src="script.js?v=32"></script>
+  <script src="script.js?v=33"></script>
   <script src="firebase-config.js?v=32"></script>
   <script src="auth.js?v=32"></script>
   <script src="sinkron.js?v=32"></script>
