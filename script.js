@@ -691,12 +691,31 @@ if (typeof document !== 'undefined') {
     if (!ada) { kategori.push(baru); tulis(K_KAT, kategori); }
     document.querySelectorAll('select[data-k="kategori"], #dbKategori').forEach(s => isiKategori(s, s.value));
     sel.value = ada || baru;
+    if (sel.id === 'dbKategori') dbExpTampil();
     if (sel.closest('#view-hitung')) perbarui();
   }
 
   /* ================= Database Produk ================= */
 
   let dbEdit = null;
+  /* Exp date: hanya untuk kategori Makanan Anjing */
+  const adaExp = kat => String(kat || '').trim().toLowerCase() === 'makanan anjing';
+  const dbExpTampil = () => { $('dbExpBox').hidden = !adaExp($('dbKategori').value); };
+  // terima tanggal Excel (angka seri / Date) atau teks (2026-12-31, 31/12/2026, 31-12-2026) -> YYYY-MM-DD, '' bila tak terbaca
+  function tglExp(v) {
+    if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0, 10);
+    const t = String(v ?? '').trim();
+    if (!t) return '';
+    if (/^\d{5}(\.\d+)?$/.test(t) && +t > 20000 && +t < 80000) return new Date(Math.round((+t - 25569) * 864e5)).toISOString().slice(0, 10);
+    let m = t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/), y, mo, d;
+    if (m) [y, mo, d] = [m[1], m[2], m[3]];
+    else if ((m = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/))) [d, mo, y] = [m[1], m[2], m[3].length === 2 ? '20' + m[3] : m[3]];
+    else return '';
+    const iso = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`, c = new Date(iso + 'T00:00:00Z');
+    return !isNaN(c) && c.toISOString().slice(0, 10) === iso ? iso : '';
+  }
+  const tglTampil = iso => iso ? iso.split('-').reverse().join('/') : '–';
+  const expLewat = iso => !!iso && iso < new Date().toLocaleDateString('en-CA');
   const formKosong = b => ['nama', 'harga', 'qty', 'isi', 'berat', 'p', 'l', 't', 'pasar'].every(k => !String(b[k] ?? '').trim());
 
   // SKU: MAINAJGBLN-VVVCCC (VVV = varian, CCC = warna; 001 = Random)
@@ -756,6 +775,8 @@ if (typeof document !== 'undefined') {
     $('dbWarna').value = x.warna === 'Random' ? '' : x.warna || '';
     skuManual = !!x.sku;
     isiKategori($('dbKategori'), x.kategori);
+    $('dbExp').value = x.exp || '';
+    dbExpTampil();
     $('dbSupplier').value = x.supplier || '';
     $('dbMata').value = x.mata === 'CNY' ? 'CNY' : 'IDR';
     $('dbHarga').dataset.sim = simMata($('dbMata').value);
@@ -770,7 +791,7 @@ if (typeof document !== 'undefined') {
 
   function dbSimpan() {
     const rec = {
-      nama: $('dbNama').value.trim(), varian: $('dbVarian').value.trim(), warna: $('dbWarna').value.trim() || 'Random', kategori: $('dbKategori').value, supplier: $('dbSupplier').value.trim(), mata: $('dbMata').value,
+      nama: $('dbNama').value.trim(), varian: $('dbVarian').value.trim(), warna: $('dbWarna').value.trim() || 'Random', kategori: $('dbKategori').value, exp: adaExp($('dbKategori').value) ? $('dbExp').value : '', supplier: $('dbSupplier').value.trim(), mata: $('dbMata').value,
       harga: angka($('dbHarga').value), isi: angka($('dbIsi').value), berat: angka($('dbBerat').value),
       p: angka($('dbP').value), l: angka($('dbL').value), t: angka($('dbT').value)
     };
@@ -834,7 +855,7 @@ if (typeof document !== 'undefined') {
     const daftar = db.filter(x => !q || `${x.sku} ${x.nama} ${x.kategori} ${x.supplier}`.toLowerCase().includes(q));
     $('dbJumlah').textContent = db.length ? (q ? `${daftar.length} / ${db.length}` : String(db.length)) : '';
     $('dbBody').innerHTML = daftar.length ? daftar.map(x => `<tr>
-      <td class="kiri"><button type="button" class="sku-salin" data-sku="${esc(x.sku)}" title="Klik untuk menyalin">${esc(x.sku)} ⧉</button></td><td class="kiri">${kodeSku(x.sku)}</td><td class="kiri">${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))}</td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${esc(x.supplier || '–')}</td>
+      <td class="kiri"><button type="button" class="sku-salin" data-sku="${esc(x.sku)}" title="Klik untuk menyalin">${esc(x.sku)} ⧉</button></td><td class="kiri">${kodeSku(x.sku)}</td><td class="kiri">${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))}</td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${adaExp(x.kategori) && x.exp ? `${tglTampil(x.exp)}${expLewat(x.exp) ? ' <span class="tag">Kedaluwarsa</span>' : ''}` : '–'}</td><td class="kiri">${esc(x.supplier || '–')}</td>
       <td class="kanan">${x.harga > 0 ? uangMata(x.harga, x.mata) : '–'}</td>
       <td class="kanan">${x.isi > 0 ? num(x.isi) : '–'}</td>
       <td class="kanan">${x.p > 0 && x.l > 0 && x.t > 0 ? `${num(x.p, 2)} × ${num(x.l, 2)} × ${num(x.t, 2)}` : '–'}</td>
@@ -843,7 +864,7 @@ if (typeof document !== 'undefined') {
         <button type="button" class="btn btn-ghost btn-small" data-aksi="db-label" data-id="${esc(x.id)}">Label</button>
         <button type="button" class="btn btn-ghost btn-small" data-aksi="db-edit" data-id="${esc(x.id)}">Edit</button>
         <button type="button" class="btn btn-danger btn-small" data-aksi="db-hapus" data-id="${esc(x.id)}">Hapus</button></td></tr>`).join('')
-      : `<tr><td colspan="10" class="kiri notice">${db.length ? 'Tidak ada yang cocok.' : 'Belum ada produk. Isi formulir di atas atau pakai "Simpan ke Database" di Kalkulator.'}</td></tr>`;
+      : `<tr><td colspan="11" class="kiri notice">${db.length ? 'Tidak ada yang cocok.' : 'Belum ada produk. Isi formulir atau pakai "Simpan ke Database" di Kalkulator.'}</td></tr>`;
   }
 
   /* ---------- Barcode (Code 128) dan QR untuk SKU ---------- */
@@ -889,6 +910,7 @@ if (typeof document !== 'undefined') {
     varian: ['varian', 'variant', 'variasi', 'ukuran'],
     warna: ['warna', 'color', 'colour'],
     kategori: ['kategori', 'category', 'jenis'],
+    exp: ['exp date', 'exp', 'expired', 'expired date', 'tanggal exp', 'tgl exp', 'kadaluarsa', 'kedaluwarsa', 'tanggal kadaluarsa', 'tanggal kedaluwarsa', 'expiry date'],
     supplier: ['supplier', 'pemasok', 'toko'],
     mata: ['mata uang', 'currency', 'matauang'],
     harga: ['harga', 'harga beli', 'harga modal', 'price', 'harga (rp)', 'harga (¥)', 'harga satuan'],
@@ -914,11 +936,12 @@ if (typeof document !== 'undefined') {
     for (const r of baris.slice(h + 1)) {
       if (!r.some(x => String(x ?? '').trim())) continue;
       const mata = /cny|yuan|rmb|¥/i.test(teks(r, 'mata')) || /¥/.test(teks(r, 'harga')) ? 'CNY' : 'IDR';
-      const x = { sku: teks(r, 'sku').toUpperCase(), nama: teks(r, 'nama'), varian: teks(r, 'varian'), warna: teks(r, 'warna') || 'Random', kategori: teks(r, 'kategori'), supplier: teks(r, 'supplier'), mata,
+      const x = { sku: teks(r, 'sku').toUpperCase(), nama: teks(r, 'nama'), varian: teks(r, 'varian'), warna: teks(r, 'warna') || 'Random', kategori: teks(r, 'kategori'), exp: c.exp >= 0 ? tglExp(r[c.exp]) : '', expAsal: c.exp >= 0 ? String(r[c.exp] ?? '').trim() : '', supplier: teks(r, 'supplier'), mata,
         harga: num_(r, 'harga'), isi: num_(r, 'isi'), berat: num_(r, 'berat'), p: num_(r, 'p'), l: num_(r, 'l'), t: num_(r, 't'), salah: '', pakai: true };
       x.salah = !x.nama && !x.sku ? 'Nama kosong'
         : ['harga', 'isi', 'berat', 'p', 'l', 't'].some(k => !(x[k] >= 0)) ? 'Ada angka yang salah'
-        : !Number.isInteger(x.isi) ? 'Isi per dus harus bilangan bulat' : '';
+        : !Number.isInteger(x.isi) ? 'Isi per dus harus bilangan bulat'
+        : x.expAsal && !x.exp && adaExp(x.kategori || kategori[0]) ? 'Format Exp date tidak terbaca' : '';
       if (x.salah) x.pakai = false;
       rows.push(x);
     }
@@ -957,7 +980,7 @@ if (typeof document !== 'undefined') {
     $('dbMassal').hidden = !dbMassal.length;
     $('dbMassalBody').innerHTML = dbMassal.map((m, i) => `<tr${m.salah ? ' class="salah"' : ''}>
       <td class="kiri"><input type="checkbox" data-m="${i}"${m.pakai ? ' checked' : ''}${m.salah ? ' disabled' : ''} aria-label="Simpan ${esc(m.nama)}"></td>
-      <td class="kiri">${m.sku ? esc(m.sku) : '–'}</td><td class="kiri">${esc(namaProduk(m) || '–')}</td><td class="kiri">${esc(m.kategori || '–')}</td><td class="kiri">${esc(m.supplier || '–')}</td>
+      <td class="kiri">${m.sku ? esc(m.sku) : '–'}</td><td class="kiri">${esc(namaProduk(m) || '–')}</td><td class="kiri">${esc(m.kategori || '–')}</td><td class="kiri">${m.exp && adaExp(m.kategori || m.cocok?.kategori || kategori[0]) ? tglTampil(m.exp) : '–'}</td><td class="kiri">${esc(m.supplier || '–')}</td>
       <td class="kanan">${m.harga > 0 ? uangMata(m.harga, m.mata) : '–'}</td><td class="kanan">${m.isi > 0 ? num(m.isi) : '–'}</td><td class="kanan">${m.berat > 0 ? num(m.berat, 3) : '–'}</td>
       <td class="kanan">${m.p > 0 && m.l > 0 && m.t > 0 ? `${num(m.p, 2)}×${num(m.l, 2)}×${num(m.t, 2)}` : '–'}</td>
       <td class="kiri">${esc(m.salah || m.status || '')}</td></tr>`).join('');
@@ -998,8 +1021,10 @@ if (typeof document !== 'undefined') {
       const lama = m.cocok && salinan.find(x => x.id === m.cocok.id);
       const kat = m.kategori || lama?.kategori || kategori[0];
       if (!kategori.some(k => k.toLowerCase() === kat.toLowerCase())) kategori.push(kat);
-      const rec = { nama: m.nama, varian: m.varian, warna: m.warna, kategori: kategori.find(k => k.toLowerCase() === kat.toLowerCase()), supplier: m.supplier, mata: m.mata, harga: m.harga, isi: m.isi, berat: m.berat, p: m.p, l: m.l, t: m.t };
+      const rec = { nama: m.nama, varian: m.varian, warna: m.warna, kategori: kategori.find(k => k.toLowerCase() === kat.toLowerCase()), exp: m.exp, supplier: m.supplier, mata: m.mata, harga: m.harga, isi: m.isi, berat: m.berat, p: m.p, l: m.l, t: m.t };
+      if (!adaExp(rec.kategori)) rec.exp = ''; // exp date hanya untuk Makanan Anjing
       if (lama) {
+        if (!adaExp(rec.kategori)) lama.exp = '';
         for (const [k, v] of Object.entries(rec)) if (v !== '' && v !== 0 && !(k === 'warna' && v === 'Random' && lama.warna)) lama[k] = v;
         ubah++;
       } else { salinan.unshift({ id: idBaru(), sku: m.sku, ...rec }); baru++; }
@@ -1036,6 +1061,7 @@ if (typeof document !== 'undefined') {
     else if (t.id === 'dbCari') dbRender();
   }
 
+  $('dbKategori').addEventListener('change', dbExpTampil);
   $('btnDbKat').addEventListener('click', () => kategoriBaru($('dbKategori')));
   $('btnDbSimpan').addEventListener('click', dbSimpan);
   $('btnDbBatal').addEventListener('click', () => dbIsiForm());

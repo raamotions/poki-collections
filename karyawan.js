@@ -112,6 +112,24 @@
       () => { if ($('fgDaftar')) $('fgDaftar').innerHTML = '<p class="status gagal">Log fingerprint gagal dimuat. Publish Rules terbaru.</p>'; });
   }
 
+  /* "Ikut jadwal toko": hari & jam terkunci mengikuti card Jam kerja. Jadwal sendiri tetap tersimpan terpisah. */
+  const infoToko = () => {
+    const sama = jadwal.hari.filter(d => !jadwal.khusus?.[d]), beda = jadwal.hari.filter(d => jadwal.khusus?.[d]);
+    return `Mengikuti jam kerja toko: ${jadwal.hari.length ? sama.map(d => HARI[d]).join(', ') + ` ${jadwal.masuk}–${jadwal.pulang}` : 'belum ada hari kerja'}`
+      + (beda.length ? '; ' + beda.map(d => `${HARI[d]} ${jadwal.khusus[d].masuk}–${jadwal.khusus[d].pulang}`).join('; ') : '') + '. Ubah lewat card "Jam kerja" di atas.';
+  };
+  function terapkanJadwal(el) {
+    const tipe = el.querySelector('.kTipe').value, ikut = tipe === 'ikut', hariEl = [...el.querySelectorAll('.kHari')];
+    const masuk = el.querySelector('.kMasuk'), pulang = el.querySelector('.kPulang');
+    const baca = () => ({ hari: hariEl.filter(x => x.checked).map(x => +x.value), masuk: masuk.value, pulang: pulang.value });
+    if (el._tampil !== 'ikut') el._sendiri = baca(); // yang tampil adalah jadwal sendiri: simpan dulu sebelum ditimpa
+    const isi = j => { hariEl.forEach(x => { x.checked = j.hari.includes(+x.value); }); masuk.value = j.masuk; pulang.value = j.pulang; };
+    isi(ikut ? jadwal : el._sendiri);
+    el._tampil = ikut ? 'ikut' : 'sendiri';
+    [...hariEl, masuk, pulang].forEach(x => { x.disabled = ikut; });
+    el.querySelector('.kInfo').textContent = ikut ? infoToko() : tipe === 'sendiri' ? 'Atur hari dan jam kerja khusus karyawan ini.' : 'Freelance tidak memakai jadwal tetap; jam dihitung dari absensi.';
+  }
+
   window.pokiBos = async (wadah, bawaan) => {
     const [j, u, pn] = await Promise.all([db().doc('config/jadwal').get(), db().collection('users').where('role', 'in', STAF).get(),
       db().collection('fingerPin').get().catch(() => ({ docs: [] }))]);
@@ -145,7 +163,7 @@
             <p class="hint">Jadwal kerja</p><select class="kTipe" aria-label="Jenis jadwal">${[['ikut', 'Ikut jadwal toko'], ['sendiri', 'Jadwal sendiri'], ['freelance', 'Freelance']].map(([v, l]) => `<option value="${v}" ${k.pr.tipe === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
             <div class="pilihan">${HARI.map((h, d) => cek('kHari', d, h, k.pr.hari.includes(d))).join('')}</div>
             <div class="grid"><label>Jam masuk <input type="time" class="kMasuk" value="${k.pr.masuk}"></label><label>Jam pulang <input type="time" class="kPulang" value="${k.pr.pulang}"></label></div>
-            <p class="hint">Hari dan jam di atas berlaku untuk "Jadwal sendiri".</p>
+            <p class="hint kInfo"></p>
             <p class="hint">Akses menu</p><div class="pilihan">${Object.entries(MENU).map(([v, l]) => cek('kMenu', v, l, !k.menu || k.menu.includes(v))).join('')}</div>
             <label>PIN fingerprint (nomor ID di mesin) <input class="kPin" inputmode="numeric" value="${esc(pinData.find(p => p.uid === k.id)?.pin || '')}"></label>
             <label>Gaji per bulan (Freelance: upah per jam) <input class="kGaji" inputmode="numeric" value="${k.gaji || ''}"></label>
@@ -156,10 +174,12 @@
           </details></div>`).join('') || '<p class="notice">Belum ada karyawan terdaftar.</p>'}
       </section></div>`;
     const box = $('bosBox'), ulang = () => window.pokiBos(wadah, bawaan);
+    box.querySelectorAll('.kary[data-i]').forEach(terapkanJadwal);
     $('fgTgl').addEventListener('change', fgMulai);
     fgMulai();
     box.addEventListener('change', e => {
       if (e.target.id === 'bosBulan' && e.target.value) { bulan = e.target.value; ulang(); }
+      if (e.target.classList.contains('kTipe')) terapkanJadwal(e.target.closest('.kary'));
       if (e.target.classList.contains('semua')) box.querySelectorAll('.pilih').forEach(x => { x.checked = e.target.checked; });
     });
     box.addEventListener('click', async e => {
@@ -196,7 +216,8 @@
             batch.set(db().doc(`gaji/${k.id}`), { nominal: angka(el.querySelector('.kGaji').value) });
             const item = [...el.querySelectorAll('.bonus-baris')].map(x => ({ ket: x.querySelector('.kKet').value.trim() || 'Bonus', nominal: angka(x.querySelector('.kBonus').value) })).filter(x => x.nominal);
             batch.set(db().doc(`bonus/${k.id}`), { ['b' + bulan]: { item } }, { merge: true });
-            batch.set(db().doc(`jadwal/${k.id}`), { tipe: el.querySelector('.kTipe').value, hari: nilai('.kHari').map(Number), masuk: el.querySelector('.kMasuk').value, pulang: el.querySelector('.kPulang').value });
+            const tipe = el.querySelector('.kTipe').value, own = el._sendiri; // saat Ikut jadwal toko, simpan jadwal sendiri yang lama (bukan nilai terkunci)
+            batch.set(db().doc(`jadwal/${k.id}`), tipe === 'ikut' && own ? { tipe, hari: own.hari, masuk: own.masuk, pulang: own.pulang } : { tipe, hari: nilai('.kHari').map(Number), masuk: el.querySelector('.kMasuk').value, pulang: el.querySelector('.kPulang').value });
             await batch.commit();
           }
           window.poki.toast('Tersimpan 🎉');

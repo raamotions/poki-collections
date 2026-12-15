@@ -1,0 +1,2 @@
+qrcode.js: qrcode-generator 1.4.4 (c) Kazuhiko Arase, lisensi MIT.
+JsBarcode.min.js: JsBarcode 3.11.6 (c) Johan Lindell, lisensi MIT.

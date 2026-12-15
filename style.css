@@ -411,3 +411,4 @@ a.btn{text-decoration:none}
 #btnMenuNama{display:inline-block;max-width:44vw;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 #dbDrop{margin:0 0 10px}
 #dbMassal tr.salah td{color:var(--red);background:#fef2f2}
+.row input{flex:1;min-width:0}
