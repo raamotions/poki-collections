@@ -37,13 +37,16 @@ service cloud.firestore {
       allow read: if request.auth != null && (resource.data.uid == request.auth.uid || bos());
       allow update: if request.auth != null && bos()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if request.auth != null && bos();
     }
     match /stats/{uid} {
       allow read: if milik(uid);
-      allow write: if request.auth.uid == uid;
+      allow write: if request.auth.uid == uid || (request.auth != null && bos());
     }
     match /absensi/{uid}/hari/{tgl} {
       allow read: if milik(uid);
+      // Owner dan Developer boleh menambah, mengedit, dan menghapus absensi karyawan
+      allow create, update, delete: if request.auth != null && bos();
       // jam memakai waktu server, tidak bisa diubah dari HP
       allow create: if request.auth.uid == uid && akun().get('aktif', true) && request.resource.data.masuk == request.time
         && request.resource.data.keys().hasOnly(['tgl', 'masuk']);
@@ -68,6 +71,23 @@ service cloud.firestore {
     match /bisnis/{id} {
       allow read, write: if request.auth != null && (bos() || stafUsaha());
     }
+    // Riwayat aktivitas: dicatat oleh karyawan/Owner (Developer tidak dicatat), hanya Owner & Developer yang bisa membaca
+    match /riwayat/{id} {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && !(akun().role in ['Developer', 'Customer'])
+        && request.resource.data.waktu == request.time;
+      allow read: if request.auth != null && bos();
+      // hapus riwayat hanya bila kode 4 digit benar: dokumen kodeRiwayat hanya bisa ditulis dengan kode itu, dan berlaku 2 menit
+      allow delete: if request.auth != null && bos()
+        && exists(/databases/$(database)/documents/kodeRiwayat/$(request.auth.uid))
+        && get(/databases/$(database)/documents/kodeRiwayat/$(request.auth.uid)).data.t > request.time - duration.value(2, 'm');
+    }
+    match /kodeRiwayat/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid && bos()
+        && request.resource.data.kode == '1414' && request.resource.data.t == request.time
+        && request.resource.data.keys().hasOnly(['kode', 't']);
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
     match /etalase/{id} {
       allow read: if request.auth != null;
       // Owner langsung boleh; Admin harus diberi field disetujui = true lewat Console
@@ -80,7 +100,9 @@ service cloud.firestore {
       allow update: if request.auth != null && bos()
         && resource.data.role in ['Admin', 'Packing', 'Gudang']
         && request.resource.data.role in ['Admin', 'Packing', 'Gudang']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'roleLain', 'menu', 'aktif']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nama', 'role', 'roleLain', 'menu', 'aktif']);
+      // Owner dan Developer boleh menghapus karyawan (bukan Owner/Developer lain)
+      allow delete: if request.auth != null && bos() && resource.data.role in ['Admin', 'Packing', 'Gudang'];
       allow update: if request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['foto']);
       allow create: if request.auth.uid == uid

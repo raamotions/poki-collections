@@ -97,6 +97,23 @@ if (typeof document !== 'undefined') {
       d.showModal();
     });
   }
+  // Popup berisi beberapa isian (untuk Edit). fields: [{ k, label, nilai, opsi? }] -> objek nilai, atau null bila dibatalkan
+  function popForm(judul, fields) {
+    return new Promise(selesai => {
+      const d = document.createElement('dialog');
+      d.className = 'pop lebar';
+      d.innerHTML = `<form method="dialog"><div class="pop-ikon" aria-hidden="true">✏️</div><p></p>${fields.map((f, i) => `<label>${esc(f.label)} ${f.opsi
+        ? `<select data-i="${i}">${f.opsi.map(o => `<option ${o === f.nilai ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+        : `<input data-i="${i}" value="${esc(f.nilai ?? '')}" autocomplete="off">`}</label>`).join('')}<div class="pop-aksi"><button value="" class="btn btn-ghost" formnovalidate>Batal</button><button value="ya" class="btn btn-primary">Simpan</button></div></form>`;
+      d.querySelector('p').textContent = judul;
+      d.addEventListener('close', () => {
+        selesai(d.returnValue === 'ya' ? Object.fromEntries(fields.map((f, i) => [f.k, d.querySelector(`[data-i="${i}"]`).value])) : null);
+        d.remove();
+      });
+      document.body.append(d);
+      d.showModal();
+    });
+  }
   const popTanya = t => popup(t, { batal: true, bahaya: /hapus|ganti|ditimpa/i.test(t) });
   const popInfo = t => popup(t);
   const popMinta = t => popup(t, { batal: true, isian: true });
@@ -136,7 +153,15 @@ if (typeof document !== 'undefined') {
   const terbuka = new Set();
 
   const baca = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
-  const tulis = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); window.pokiTulis?.(k, v); return true; } catch (e) { return false; /* mode privat / penuh */ } };
+  const tulis = (k, v) => {
+    try {
+      const lama = localStorage.getItem(k);
+      localStorage.setItem(k, JSON.stringify(v)); window.pokiTulis?.(k, v);
+      try { window.pokiDiff?.(k, lama, v); } catch (e) { /* riwayat tidak boleh mengganggu penyimpanan */ }
+      return true;
+    } catch (e) { return false; /* mode privat / penuh */ }
+  };
+  const catat = (aksi, objek, detail) => { try { window.pokiCatat?.(aksi, objek, detail); } catch (e) { /* abaikan */ } };
 
   function muatRules() {
     const s = baca(K_RULES, {});
@@ -416,6 +441,7 @@ if (typeof document !== 'undefined') {
         </table></div>
         <div class="actions">
           <button type="button" class="btn btn-primary btn-small" data-po="${g.id}">Buat PO</button>
+          <button type="button" class="btn btn-ghost btn-small" data-ubah="${g.id}">Edit nama</button>
           <button type="button" class="btn btn-danger btn-small" data-hapus="${g.id}">Hapus grup</button>
         </div>
       </details>`;
@@ -496,6 +522,7 @@ if (typeof document !== 'undefined') {
       d(r.hargaRp), d(r.ongkir / r.qty), d(r.lain / r.qty), d(r.hpp), d(r.totalHpp),
       ...r.jual.flatMap(j => [j.harga, d(j.potongan), d(j.dapat)])
     ]));
+    catat('unduh', 'Kalkulator', 'CSV hasil HPP (poki-hpp.csv)');
     const url = URL.createObjectURL(new Blob(['\ufeff' + baris.map(b => b.join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: 'poki-hpp.csv' });
     a.click();
@@ -553,7 +580,14 @@ if (typeof document !== 'undefined') {
     const d = e.target.closest('button')?.dataset;
     if (!d) return;
     if (d.po) { poReset(); poSegarkan(); $('poGrup').value = d.po; poIsiDariGrup(d.po); pergi('po'); }
-    else if (d.hapus && await popTanya('Hapus grup ini?')) {
+    else if (d.ubah) {
+      const g = grup.find(x => String(x.id) === d.ubah);
+      const v = g && await popForm('Edit nama grup barang', [{ k: 'nama', label: 'Nama grup', nilai: g.nama }]);
+      if (!v?.nama.trim()) return;
+      g.nama = v.nama.trim();
+      tulis(K_DATA, grup);
+      renderData();
+    } else if (d.hapus && await popTanya('Hapus grup ini?')) {
       grup = grup.filter(g => String(g.id) !== d.hapus);
       tulis(K_DATA, grup);
       renderData();
@@ -567,13 +601,14 @@ if (typeof document !== 'undefined') {
   $('btnReset').addEventListener('click', async () => { if (await popTanya('Hapus semua data di kalkulator?')) muat([]); });
   $('btnSubmit').addEventListener('click', submit);
   $('btnCsv').addEventListener('click', unduhCsv);
-  $('btnCetak').addEventListener('click', () => { document.body.classList.remove('printing'); window.print(); });
+  $('btnCetak').addEventListener('click', () => { catat('cetak', 'Kalkulator', 'Cetak / PDF hasil HPP'); document.body.classList.remove('printing'); window.print(); });
 
   /* ================= Menu samping (kanan) & navigasi ================= */
 
   const SEMUA_KUNCI = [KUNCI, K_RULES, K_KAT, K_DATA, K_PO, K_DB, K_ADMIN, K_RETUR, K_SERI, K_JUAL, K_SCAN];
   const VIEWS = {
     surat: ['Owner', 'Kotak Surat'],
+    riwayat: ['Owner', 'Riwayat'],
     profil: ['Akun', 'Profil'],
     toko: ['Etalase', 'Poki Collections'], mp: ['Admin', 'Marketplace'],
     hitung: ['Management', 'Kalkulator'], rules: ['Management', 'Rules'],
@@ -663,6 +698,7 @@ if (typeof document !== 'undefined') {
   }
 
   function kirimCsv(nama, baris) {
+    catat('unduh', 'CSV', nama);
     const url = URL.createObjectURL(new Blob(['﻿' + baris.map(b => b.join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: nama });
     a.click();
@@ -670,7 +706,8 @@ if (typeof document !== 'undefined') {
   }
 
   // Cetak dokumen (PO, Packing List): hanya isi #printArea yang keluar di kertas
-  function cetakArea(html) {
+  function cetakArea(html, label) {
+    catat('cetak', 'Dokumen', label || (html.match(/<h[1-3][^>]*>(.*?)<\/h[1-3]>/) || [])[1]?.replace(/<[^>]+>/g, '') || 'Cetak dokumen (PO / Packing List)');
     const a = $('printArea');
     a.innerHTML = html;
     document.body.classList.add('printing');
@@ -894,7 +931,7 @@ if (typeof document !== 'undefined') {
     cetakArea(`<div class="label-grid">${ada.map(x => {
       const k = kodeSku(x.sku);
       return `<div class="label">${k}<b>${esc(x.sku)}</b><small>${esc([x.nama, x.varian, x.warna && x.warna !== 'Random' ? x.warna : ''].filter(Boolean).join(' '))}</small></div>`;
-    }).join('')}</div>`);
+    }).join('')}</div>`, ada.length === 1 ? `Cetak label ${ada[0].sku}` : `Cetak ${ada.length} label produk`);
   }
   $('btnDbLabel').addEventListener('click', () => {
     const q = $('dbCari').value.trim().toLowerCase();
@@ -1392,6 +1429,7 @@ if (typeof document !== 'undefined') {
   }
 
   function ssUnduh(p) {
+    catat('unduh', 'PO (PDF)', p.nomor);
     const url = URL.createObjectURL(p.blob);
     Object.assign(document.createElement('a'), { href: url, download: p.nomor.replace(/[\\/:*?"<>|]/g, '-') + '.pdf' }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -1448,7 +1486,7 @@ if (typeof document !== 'undefined') {
   function rtRender() {
     const hari = new Date().toDateString();
     $('rtJumlah').textContent = `${retur.length} total, ${retur.filter(r => new Date(r.waktu).toDateString() === hari).length} hari ini`;
-    $('rtBody').innerHTML = rtTersaring().map(r => `<tr><td>${esc(waktuIndo(r.waktu))}</td><td>${esc(r.resi)}</td><td class="kiri">${esc(r.asal)}</td><td class="kiri">${esc(r.kondisi)}</td><td class="kiri">${esc(r.catatan)}</td><td><button type="button" class="btn btn-danger btn-small" data-id="${esc(r.id)}">Hapus</button></td></tr>`).join('')
+    $('rtBody').innerHTML = rtTersaring().map(r => `<tr><td>${esc(waktuIndo(r.waktu))}</td><td>${esc(r.resi)}</td><td class="kiri">${esc(r.asal)}</td><td class="kiri">${esc(r.kondisi)}</td><td class="kiri">${esc(r.catatan)}</td><td><button type="button" class="btn btn-ghost btn-small" data-edit="${esc(r.id)}">Edit</button><button type="button" class="btn btn-danger btn-small" data-id="${esc(r.id)}">Hapus</button></td></tr>`).join('')
       || `<tr><td colspan="6">${retur.length ? 'Resi tidak ditemukan.' : 'Belum ada retur. Scan resi pertama di atas.'}</td></tr>`;
   }
 
@@ -1478,6 +1516,21 @@ if (typeof document !== 'undefined') {
   $('rtResi').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); rtDariKolom(); } });
   $('rtCari').addEventListener('input', rtRender);
   $('rtBody').addEventListener('click', async e => {
+    const ubah = e.target.closest('button')?.dataset.edit;
+    if (ubah) {
+      const r = retur.find(x => x.id === ubah);
+      const v = r && await popForm(`Edit retur ${r.resi}`, [{ k: 'resi', label: 'Nomor resi', nilai: r.resi },
+        { k: 'asal', label: 'Asal', nilai: r.asal, opsi: [...new Set([...['TikTok', 'Shopee', 'Lazada', 'Reseller', 'Jual Langsung'], r.asal])] },
+        { k: 'kondisi', label: 'Kondisi barang', nilai: r.kondisi, opsi: [...new Set([...['Belum dicek', 'Baik', 'Rusak', 'Tidak lengkap'], r.kondisi])] },
+        { k: 'catatan', label: 'Catatan', nilai: r.catatan }]);
+      if (!v) return;
+      const resi = v.resi.trim().toUpperCase();
+      if (!resi) return toast('Nomor resi tidak boleh kosong.');
+      if (retur.some(x => x !== r && x.resi === resi)) return toast(`Resi ${resi} sudah ada di Retur.`);
+      Object.assign(r, { resi, asal: v.asal, kondisi: v.kondisi, catatan: v.catatan.trim() });
+      tulis(K_RETUR, retur); rtRender();
+      return;
+    }
     const id = e.target.closest('button')?.dataset.id;
     if (!id || !await popTanya('Hapus data retur ini?')) return;
     retur = retur.filter(r => r.id !== id);
@@ -1781,7 +1834,7 @@ if (typeof document !== 'undefined') {
     $('sbJumlah').textContent = `${hasilScan.length} resi · ${cocok} cocok`;
     $('sbDaftar').innerHTML = hasilScan.map(s => {
       const x = peta.get(s.resi);
-      return `<div class="${x ? 'packed' : 'scan-polos'}"><span class="sb-baris"><b>${x ? '✓ ' : ''}${esc(s.resi)}</b><button type="button" class="btn btn-danger btn-small" data-sb-hapus="${esc(s.id)}" aria-label="Hapus resi ${esc(s.resi)}">✕</button></span>
+      return `<div class="${x ? 'packed' : 'scan-polos'}"><span class="sb-baris"><b>${x ? '✓ ' : ''}${esc(s.resi)}</b><span><button type="button" class="btn btn-ghost btn-small" data-sb-edit="${esc(s.id)}" aria-label="Edit resi ${esc(s.resi)}">Edit</button><button type="button" class="btn btn-danger btn-small" data-sb-hapus="${esc(s.id)}" aria-label="Hapus resi ${esc(s.resi)}">✕</button></span></span>
         <div>discan ${waktuIndo(s.waktu)}${x ? ` · ${info(x)}` : ''}</div>${x ? rincian(x) : ''}</div>`;
     }).join('') || '<p class="notice">Belum ada resi yang discan.</p>';
   }
@@ -1806,6 +1859,16 @@ if (typeof document !== 'undefined') {
   $('btnSbCek').addEventListener('click', sbDariKolom);
   $('sbResi').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sbDariKolom(); } });
   $('sbDaftar').addEventListener('click', async e => {
+    const ubah = e.target.closest('[data-sb-edit]')?.dataset.sbEdit, u = ubah && hasilScan.find(x => x.id === ubah);
+    if (u) {
+      const v = await popForm('Edit resi hasil scan', [{ k: 'resi', label: 'Nomor resi', nilai: u.resi }]);
+      const resi = v && rapi(v.resi);
+      if (!resi) return;
+      if (hasilScan.some(x => x !== u && x.resi === resi)) return toast(`Resi ${resi} sudah pernah discan.`);
+      u.resi = resi;
+      tulis(K_SCAN, hasilScan); sbRender();
+      return;
+    }
     const id = e.target.closest('[data-sb-hapus]')?.dataset.sbHapus, s = hasilScan.find(x => x.id === id);
     if (!s || !await popTanya(`Hapus hasil scan ${s.resi}?`)) return;
     hasilScan = hasilScan.filter(x => x !== s);
@@ -1926,6 +1989,7 @@ if (typeof document !== 'undefined') {
   };
 
   $('btnBackup').addEventListener('click', () => {
+    catat('unduh', 'Backup', 'Unduh backup data (JSON)');
     const data_ = {};
     for (const k of SEMUA_KUNCI) { const v = baca(k, null); if (v !== null) data_[k] = v; }
     const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'poki-collections', versi: 1, dibuat: new Date().toISOString(), data: data_ })], { type: 'application/json' }));

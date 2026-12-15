@@ -412,3 +412,26 @@ a.btn{text-decoration:none}
 #dbDrop{margin:0 0 10px}
 #dbMassal tr.salah td{color:var(--red);background:#fef2f2}
 .row input{flex:1;min-width:0}
+
+/* ===== Revisi: rincian gaji, kasbon, edit, riwayat ===== */
+.pop.lebar label{display:block;margin-bottom:10px;font-weight:700;font-size:.85rem;text-align:left}
+.pop.lebar input,.pop.lebar select{margin:4px 0 0;text-align:left}
+.pop.lebar>form>p{margin-bottom:12px;text-align:center}
+.stat .btn-info{width:20px;height:20px;margin-left:4px;font-size:.7rem}
+.stat .lbl{display:flex;align-items:center;gap:2px}
+.rg-judul{margin:14px 0 6px;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.rg-baris{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed #ffe4cc;font-weight:700}
+.rg-baris small{display:block;font-weight:500;color:var(--muted)}
+.rg-baris b{white-space:nowrap}
+.rg-baris.tambah b{color:var(--green)}.rg-baris.kurang b{color:var(--red)}
+.rg-total{display:flex;justify-content:space-between;gap:12px;margin-top:12px;padding:12px;border-radius:14px;background:var(--peach);font-weight:800}
+.rg-total b{color:var(--orange-dark)}
+.kasbon-info{margin:4px 0 10px}
+.kasbon-info b{color:var(--orange-dark)}
+.kasbon textarea,.cuti textarea{min-height:64px}
+.tag.merah{background:#fee2e2;color:var(--red)}
+.rw-ikon{font-size:1.4rem}
+.rw-baris .actions{margin-top:6px}
+.kary .tabel-absen td .btn{margin-right:4px}
+.hapus-karyawan{margin-top:6px}
+.pop.lebar .pop-aksi,.pop.lebar .rg-total+.hint{margin-top:14px}

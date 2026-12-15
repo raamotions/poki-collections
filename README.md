@@ -18,6 +18,15 @@ Sekarang `sinkron.js` menyalin data itu ke koleksi `bisnis`:
 - **Publish `firestore.rules` terbaru** di Firebase Console (Firestore → Rules), ada aturan baru untuk `bisnis`. Tanpa itu status di Admin → Profil & Backup akan menampilkan "Ditolak Firestore".
 - Tidak ikut disinkron: draf isian Kalkulator dan file PDF di Data PDF (tetap di perangkat).
 
+## Revisi terbaru (Gaji, Kasbon, Riwayat)
+- **Publish `firestore.rules` terbaru** (ada aturan baru: hapus karyawan, edit/hapus absensi, hapus surat, koleksi `riwayat` dan `kodeRiwayat`). Tanpa itu tombol baru akan gagal dengan pesan "Cek Rules".
+- **Akun karyawan**: tanda (?) di *Gaji didapat* dan *Gaji total* membuka rincian.
+  - Gaji total = gaji pokok + semua bonus (Kerajinan, Lembur, Penjualan, dst).
+  - Gaji didapat = gaji pokok sesuai kehadiran + upah lembur + bonus − kasbon (yang belum ditolak).
+- **Kasbon**: isi nominal (otomatis `Rp 1.500.000`), alasan (opsional), pilih Owner. Langsung memotong Gaji Didapat dan tidak bisa melebihi Gaji Didapat. Bila Owner ditolak, potongan kembali. WhatsApp ke nomor Owner terpilih terbuka otomatis.
+- **Owner & Developer** (Profil → Karyawan → Kelola): edit nama, tambah/edit/hapus absensi, ubah jumlah scan, **Hapus karyawan ini** (menghapus profil, absensi, gaji, bonus, jadwal, surat). Akun login-nya tetap ada di Firebase Authentication; hapus manual di Console bila username ingin dipakai lagi. Data Barang, Retur, Scan Barang, PO, Penjualan, Database Produk, dan Kotak Surat bisa diedit/dihapus langsung di menunya masing-masing.
+- **Riwayat** (menu hanya untuk Owner & Developer): mencatat hapus, edit, unduh, cetak oleh karyawan dan Owner. Aktivitas Developer tidak dicatat. Menghapus riwayat meminta kode 4 digit, diperiksa Firestore Rules (ubah kode di `firestore.rules`, bagian `kodeRiwayat`). Data baru (mis. tiap resi scan) tidak dicatat; ubah `CATAT_TAMBAH` di `riwayat.js` bila ingin ikut dicatat.
+
 ## Menu
 Di PC, menu berada di bar atas. Di HP, sidebar kanan dibuka lewat tombol **Menu** di header.
 

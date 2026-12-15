@@ -17,7 +17,8 @@
     el.style.backgroundImage = ada ? `url(${saya.foto})` : '';
     el.textContent = ada ? '' : (saya?.nama || '?')[0];
   };
-  const stat = (label, nilai) => `<div class="stat">${label}<b>${nilai}</b></div>`;
+  const stat = (label, nilai, info) => `<div class="stat"><span class="lbl">${label}${info ? `<button type="button" class="btn-info" data-info="${info}" aria-label="Lihat rincian ${label}" title="Rincian ${label}">?</button>` : ''}</span><b>${nilai}</b></div>`;
+  let kSaya = null; // data gaji bulan ini untuk popup (?)
 
   function kepala() {
     const c = $('btnProfil');
@@ -30,16 +31,17 @@
   async function karyawan() {
     const bln = bulanKey();
     const [k, s] = await Promise.all([window.pokiSaya(saya, BAWAAN), db().doc(`stats/${saya.uid}`).get()]);
+    kSaya = k;
     const st = s.data() || {}, r = k.baris.find(x => x.tgl === tglKey(new Date()));
     const jam = n => (n / 60).toLocaleString('id-ID', { maximumFractionDigits: 1 });
     $('pfIsi').innerHTML = `<section class="card"><div class="stats">
       ${stat('Scan bulan ini', st['b' + bln] || 0)}${stat('Scan keseluruhan', st.total || 0)}
-      ${stat('Gaji didapat', rp(k.didapat))}${stat(k.pr.tipe === 'freelance' ? 'Upah per jam' : 'Gaji total', rp(k.gaji))}${stat('Bonus bulan ini', rp(k.totalBonus))}
+      ${stat('Gaji didapat', rp(k.didapat), 'didapat')}${stat('Gaji total', rp(k.gajiTotal), 'total')}${stat('Bonus bulan ini', rp(k.totalBonus))}
       ${stat('Jam kerja / sebulan', `${jam(k.kerja)} / ${k.pr.tipe === 'freelance' ? 'bebas' : jam(k.target) + ' jam'}`)}</div>
       <div class="actions"><button class="btn btn-primary btn-block" data-absen="${r ? 'pulang' : 'masuk'}" ${r?.b ? 'disabled' : ''}>${!r ? 'Absen masuk' : r.b ? 'Absensi hari ini selesai' : 'Absen pulang'}</button></div></section>
       <section class="card"><h2>Kalender ${new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h2>${k.kalender}
       <p class="hint">Hijau masuk, merah tidak masuk, kuning pulang cepat, biru ada keterangan.</p></section><div id="ajuan"></div>`;
-    await window.pokiAjukan($('ajuan'), saya);
+    await window.pokiAjukan($('ajuan'), saya, k);
   }
 
   async function render() {
@@ -51,7 +53,10 @@
     catch (e) { $('pfIsi').innerHTML = '<p class="status gagal">Data profil gagal dimuat. Cek internet dan Publish Rules terbaru.</p>'; }
   }
 
+  window.pokiProfilUlang = () => render();
   $('pfIsi').addEventListener('click', async e => {
+    const info = e.target.closest('[data-info]');
+    if (info && kSaya) return window.pokiRincianGaji(kSaya, info.dataset.info);
     const b = e.target.closest('button');
     if (!b?.dataset.absen) return;
     b.disabled = true;

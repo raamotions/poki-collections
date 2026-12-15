@@ -23,34 +23,56 @@
     return jadwal.hari.includes(d) ? jadwal.khusus?.[d] || jadwal : null;
   }
   function hitung(absen, harian, pr) {
-    let target = 0, kerja = 0, total = 0; const hari = {}, baris = [];
+    let target = 0, kerja = 0, total = 0, lembur = 0; const hari = {}, baris = [];
     for (const tgl of tanggal()) {
       const s = shift(pr, tgl), per = s ? Math.max(0, menit(s.pulang) - menit(s.masuk)) : 0, r = absen[tgl], h = harian[tgl] || {};
       const a = r?.masuk?.toDate(), b = r?.pulang?.toDate(), lama = a && b ? Math.max(0, (b - a) / 60000) : 0;
       target += per; total += lama;
       if (h.status === 'Cuti' || h.status === 'Sakit') kerja += per;
-      else kerja += pr.tipe === 'freelance' || h.lembur ? lama : Math.min(per, lama);
+      else {
+        kerja += pr.tipe === 'freelance' || h.lembur ? lama : Math.min(per, lama);
+        if (pr.tipe !== 'freelance' && h.lembur) lembur += Math.max(0, lama - per); // bagian di atas jam kerja = lembur
+      }
       if (r) baris.push({ tgl, a, b, lama });
       const cepat = s && b && b.getHours() * 60 + b.getMinutes() <= menit(s.pulang) - 60;
       const warna = h.status ? 'biru' : r ? (cepat ? 'kuning' : 'hijau') : s && tgl < hariIni() ? 'merah' : '';
       hari[tgl] = { per, lama, warna, status: h.status || '', lembur: !!h.lembur, hadir: !!r };
     }
-    return { baris, target, kerja, total, hari };
+    return { baris, target, kerja, total, lembur, hari };
   }
-  const gajiDidapat = k => k.pr.tipe === 'freelance' ? k.gaji * k.kerja / 60 : k.target ? k.gaji * k.kerja / k.target : 0;
+  const gajiDidapat = k => k.pr.tipe === 'freelance' ? k.gaji * k.kerja / 60 : k.target ? k.gaji * k.kerja / k.target : 0; // gaji pokok + lembur sesuai jam kerja
   const daftarBonus = b => b?.item || (b?.nominal ? [b] : []);
   const jumlah = l => l.reduce((n, x) => n + x.nominal, 0);
+  const bulanSurat = s => s.bulan || new Date(s.dibuat).toLocaleDateString('en-CA').slice(0, 7);
+  /* Rumus gaji (dipakai profil karyawan, slip, dan daftar Owner):
+       Gaji total  = gaji pokok penuh + semua bonus
+       Gaji didapat = gaji pokok sesuai kehadiran + upah lembur + semua bonus - kasbon (yang belum ditolak) */
+  function hitungGaji(k) {
+    const fl = k.pr.tipe === 'freelance';
+    k.pokokPenuh = fl ? k.gaji * k.kerja / 60 : k.gaji;
+    k.upahLembur = fl || !k.target ? 0 : k.gaji * k.lembur / k.target;
+    k.pokokReg = fl ? k.pokokPenuh : gajiDidapat(k) - k.upahLembur;
+    k.potongan = fl ? 0 : Math.max(0, k.gaji - k.pokokReg);
+    k.totalBonus = jumlah(k.bonus);
+    k.totalKasbon = jumlah(k.kasbon);
+    k.gajiTotal = k.pokokPenuh + k.totalBonus;
+    k.terima = k.pokokReg + k.upahLembur + k.totalBonus - k.totalKasbon;
+  }
   function kalender(isi) {
     const [y, m] = bulan.split('-').map(Number);
     return `<div class="kal">${HARI.map(h => `<small>${h}</small>`).join('')}${'<i></i>'.repeat(new Date(y, m - 1, 1).getDay())}${tanggal().map((t, i) => isi(t, i + 1)).join('')}</div>`;
   }
   const petaBulan = async path => Object.fromEntries((await db().collection(path).where('tgl', '>=', `${bulan}-01`).where('tgl', '<=', `${bulan}-31`).get()).docs.map(d => [d.id, d.data({ serverTimestamps: 'estimate' })]));
   async function ambil(id, orang) {
-    const [g, bn, p, a, h] = await Promise.all([db().doc(`gaji/${id}`).get(), db().doc(`bonus/${id}`).get(), db().doc(`jadwal/${id}`).get(),
-      petaBulan(`absensi/${id}/hari`), petaBulan(`harian/${id}/hari`)]);
+    const [g, bn, p, a, h, sr, st] = await Promise.all([db().doc(`gaji/${id}`).get(), db().doc(`bonus/${id}`).get(), db().doc(`jadwal/${id}`).get(),
+      petaBulan(`absensi/${id}/hari`), petaBulan(`harian/${id}/hari`),
+      db().collection('surat').where('uid', '==', id).get().catch(() => ({ docs: [] })), db().doc(`stats/${id}`).get().catch(() => null)]);
     const k = { ...orang, id, gaji: g.data()?.nominal || 0, bonus: daftarBonus(bn.data()?.['b' + bulan]), pr: { tipe: 'ikut', hari: [], masuk: '08:00', pulang: '17:00', ...p.data() } };
     Object.assign(k, hitung(a, h, k.pr));
-    k.terima = gajiDidapat(k) + jumlah(k.bonus);
+    k.kasbon = sr.docs.map(d => ({ ...d.data(), id: d.id })).filter(x => x.jenis === 'Kasbon' && x.status !== 'Ditolak' && bulanSurat(x) === bulan)
+      .sort((x, y) => x.dibuat.localeCompare(y.dibuat));
+    k.scan = st?.data?.() || {};
+    hitungGaji(k);
     return k;
   }
   // dipakai halaman profil karyawan
@@ -58,8 +80,38 @@
     bulan = hariIni().slice(0, 7);
     jadwal = { ...bawaan, ...(await db().doc('config/jadwal').get()).data() };
     const k = await ambil(orang.uid, orang);
-    return { ...k, didapat: gajiDidapat(k), totalBonus: jumlah(k.bonus), kalender: kalender((t, n) => `<span class="${k.hari[t].warna}">${n}</span>`) };
+    return { ...k, didapat: k.terima, kalender: kalender((t, n) => `<span class="${k.hari[t].warna}">${n}</span>`) };
   };
+  /* Popup (?) rincian Gaji Didapat / Gaji Total */
+  const baris_ = (ket, nilai, jenis, sub) => `<div class="rg-baris ${jenis}"><span>${ket}${sub ? `<small>${sub}</small>` : ''}</span><b>${jenis === 'kurang' ? '−' : jenis === 'tambah' ? '+' : ''}${rp(nilai)}</b></div>`;
+  window.pokiRincianGaji = (k, jenis) => {
+    const fl = k.pr.tipe === 'freelance', periode = new Date(bulan + '-01T00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const pokok = fl ? baris_('Upah per jam × jam kerja', k.pokokPenuh, 'tambah', `${rp(k.gaji)}/jam × ${jm(k.kerja)}`) : baris_('Gaji pokok', k.gaji, 'tambah', 'Gaji tetap per bulan');
+    const bonus = k.bonus.map(x => baris_(`Bonus ${esc(x.ket)}`, x.nominal, 'tambah')).join('');
+    let isi;
+    if (jenis === 'total') {
+      isi = `<p class="hint">Sumber Gaji total ${periode}: gaji pokok ditambah semua bonus, <b>sebelum</b> dipotong kurang jam kerja atau kasbon.</p>
+        <h3 class="rg-judul">Sumber gaji</h3>${pokok}${bonus || '<p class="hint">Belum ada bonus bulan ini.</p>'}
+        <div class="rg-total"><span>Gaji total</span><b>${rp(k.gajiTotal)}</b></div>`;
+    } else {
+      isi = `<p class="hint">Gaji didapat ${periode}: dihitung dari kehadiran, lembur, bonus, lalu dikurangi kasbon.</p>
+        <h3 class="rg-judul">Pertambahan</h3>${pokok}
+        ${k.upahLembur > 0 ? baris_('Upah lembur', k.upahLembur, 'tambah', `${jm(k.lembur)} di atas jam kerja`) : ''}${bonus}
+        <h3 class="rg-judul">Pengurangan</h3>
+        ${k.potongan > 0 ? baris_('Kurang jam kerja', k.potongan, 'kurang', `Kerja ${jm(k.kerja - k.lembur)} dari target ${jm(k.target)}`) : ''}
+        ${k.kasbon.map(x => baris_(`Kasbon ${new Date(x.dibuat).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}${x.status === 'Menunggu' ? ' (menunggu)' : ''}`, x.nominal, 'kurang', x.ket ? esc(x.ket) : '')).join('')}
+        ${k.potongan > 0 || k.kasbon.length ? '' : '<p class="hint">Belum ada pengurangan bulan ini.</p>'}
+        <div class="rg-total"><span>Gaji didapat</span><b>${rp(k.terima)}</b></div>
+        <p class="hint">Cuti dan sakit tetap dihitung. Kasbon yang ditolak Owner tidak dipotong.</p>`;
+    }
+    const d = document.createElement('dialog');
+    d.className = 'pop lebar';
+    d.innerHTML = `<h2>${jenis === 'total' ? 'Gaji total' : 'Gaji didapat'}</h2>${isi}<div class="pop-aksi"><button class="btn btn-primary">Tutup</button></div>`;
+    d.addEventListener('click', e => { if (e.target.closest('button') || e.target === d) d.close(); });
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d); d.showModal();
+  };
+
   const barisBonus = (b = { ket: '', nominal: '' }) => `<div class="bonus-baris"><input class="kKet" list="jenisBonus" placeholder="Jenis bonus" value="${esc(b.ket)}"><input class="kBonus" inputmode="numeric" placeholder="Rp" value="${b.nominal}"><button type="button" class="btn btn-danger btn-small" data-aksi="hapusBonus" aria-label="Hapus bonus">✕</button></div>`;
 
   function bukaHari(tgl, ulang) {
@@ -156,8 +208,11 @@
           <div class="kary-atas">${cek('pilih', i, '', false)}<div><b>${esc(k.nama)}</b> <span class="tag">${esc(k.role)}</span>${k.aktif === false ? ' <span class="tag">Akses dicabut</span>' : ''}
             <small>${k.baris.length} hari, ${jm(k.total)}. Terima ${rp(k.terima)}</small></div></div>
           <details><summary>Kelola</summary>
-            <div class="table-wrap"><table><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Lama</th></tr>
-              ${k.baris.map(r => `<tr><td>${esc(r.tgl)}</td><td>${jam(r.a)}</td><td>${jam(r.b)}</td><td>${jm(r.lama)}</td></tr>`).join('') || '<tr><td colspan="4">Belum ada absensi.</td></tr>'}</table></div>
+            <div class="table-wrap"><table class="tabel-absen"><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Lama</th><th></th></tr>
+              ${k.baris.map(r => `<tr><td>${esc(r.tgl)}</td><td>${jam(r.a)}</td><td>${jam(r.b)}</td><td>${jm(r.lama)}</td><td><button type="button" class="btn btn-ghost btn-small" data-aksi="absenEdit" data-absen="${esc(r.tgl)}">Edit</button><button type="button" class="btn btn-danger btn-small" data-aksi="absenHapus" data-absen="${esc(r.tgl)}">Hapus</button></td></tr>`).join('') || '<tr><td colspan="5">Belum ada absensi.</td></tr>'}</table></div>
+            <button type="button" class="btn btn-ghost btn-small" data-aksi="absenTambah">+ Tambah absensi</button>
+            <label>Nama <input class="kNama" value="${esc(k.nama)}" autocapitalize="characters"></label>
+            <div class="grid"><label>Scan bulan ini <input class="kScanB" inputmode="numeric" value="${k.scan['b' + bulan] || 0}"></label><label>Scan keseluruhan <input class="kScanT" inputmode="numeric" value="${k.scan.total || 0}"></label></div>
             <label>Role utama <select class="kRole">${STAF.map(r => `<option ${r === k.role ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
             <p class="hint">Role tambahan</p><div class="pilihan">${STAF.map(r => cek('kLain', r, r, k.roleLain?.includes(r))).join('')}</div>
             <p class="hint">Jadwal kerja</p><select class="kTipe" aria-label="Jenis jadwal">${[['ikut', 'Ikut jadwal toko'], ['sendiri', 'Jadwal sendiri'], ['freelance', 'Freelance']].map(([v, l]) => `<option value="${v}" ${k.pr.tipe === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -171,6 +226,7 @@
             <button type="button" class="btn btn-ghost btn-small" data-aksi="tambahBonus">+ Tambah bonus</button>
             <div class="actions"><button class="btn btn-primary" data-aksi="simpan">Simpan</button><button class="btn btn-ghost" data-aksi="slip">Unduh slip</button>
               <button class="btn btn-danger" data-aksi="akses">${k.aktif === false ? 'Pulihkan akses' : 'Cabut akses'}</button></div>
+            <button type="button" class="btn btn-danger btn-block hapus-karyawan" data-aksi="hapusKaryawan">Hapus karyawan ini</button>
           </details></div>`).join('') || '<p class="notice">Belum ada karyawan terdaftar.</p>'}
       </section></div>`;
     const box = $('bosBox'), ulang = () => window.pokiBos(wadah, bawaan);
@@ -191,6 +247,7 @@
       const nilai = s => [...el.querySelectorAll(s + ':checked')].map(x => x.value);
       if (aksi === 'tambahBonus') return el.querySelector('.bonus-daftar').insertAdjacentHTML('beforeend', barisBonus());
       if (aksi === 'hapusBonus') return b.parentElement.remove();
+      if (['absenEdit', 'absenHapus', 'absenTambah', 'hapusKaryawan'].includes(aksi)) return aksiData(aksi, b, k, ulang);
       b.disabled = true;
       try {
         if (aksi === 'slip') await slip([k]);
@@ -199,19 +256,24 @@
           if (pilih.length) await slip(pilih); else window.poki.toast('Centang karyawan dulu.');
         } else {
           if (aksi === 'jadwal') {
+            window.pokiCatat?.('edit', 'Jam kerja toko', `Jam kerja diubah ${$('jdMasuk').value}–${$('jdPulang').value}`);
             await db().doc('config/jadwal').set({ masuk: $('jdMasuk').value, pulang: $('jdPulang').value, hari: [...box.querySelectorAll('.jdHari:checked')].map(x => +x.value),
               khusus: Object.fromEntries([...box.querySelectorAll('.jdM')].map(x => [x.dataset.d, { masuk: x.value, pulang: box.querySelector(`.jdP[data-d="${x.dataset.d}"]`).value }]).filter(([, v]) => v.masuk && v.pulang)) });
           } else if (aksi === 'akses') {
             if (!await window.poki.popTanya(`${k.aktif === false ? 'Pulihkan' : 'Cabut'} akses ${k.nama}?`)) { b.disabled = false; return; }
             await db().doc(`users/${k.id}`).update({ aktif: k.aktif === false });
+            window.pokiCatat?.('edit', 'Karyawan', `${k.aktif === false ? 'Memulihkan' : 'Mencabut'} akses ${k.nama}`);
           } else {
             const batch = db().batch(), role = el.querySelector('.kRole').value;
-            batch.update(db().doc(`users/${k.id}`), { role, roleLain: nilai('.kLain').filter(r => r !== role), menu: nilai('.kMenu') });
+            const nama = el.querySelector('.kNama').value.trim().toUpperCase() || k.nama;
+            batch.update(db().doc(`users/${k.id}`), { nama, role, roleLain: nilai('.kLain').filter(r => r !== role), menu: nilai('.kMenu') });
+            batch.set(db().doc(`stats/${k.id}`), { total: angka(el.querySelector('.kScanT').value), ['b' + bulan]: angka(el.querySelector('.kScanB').value) }, { merge: true });
+            window.pokiCatat?.('edit', 'Karyawan', `Data ${k.nama}${nama !== k.nama ? ` (nama → ${nama})` : ''} diubah: role, akses menu, gaji, bonus, jadwal, jumlah scan`);
             const pin = el.querySelector('.kPin').value.replace(/\D/g, ''), lama = pinData.find(p => p.uid === k.id)?.pin || '';
             if (pin !== lama) {
               if (pin && pinData.some(p => p.pin === pin && p.uid !== k.id)) { b.disabled = false; return window.poki.toast('PIN itu sudah dipakai karyawan lain.'); }
               if (lama) batch.delete(db().doc(`fingerPin/${lama}`));
-              if (pin) batch.set(db().doc(`fingerPin/${pin}`), { uid: k.id, nama: k.nama });
+              if (pin) batch.set(db().doc(`fingerPin/${pin}`), { uid: k.id, nama });
             }
             batch.set(db().doc(`gaji/${k.id}`), { nominal: angka(el.querySelector('.kGaji').value) });
             const item = [...el.querySelectorAll('.bonus-baris')].map(x => ({ ket: x.querySelector('.kKet').value.trim() || 'Bonus', nominal: angka(x.querySelector('.kBonus').value) })).filter(x => x.nominal);
@@ -227,6 +289,58 @@
       b.disabled = false;
     });
   };
+
+  /* Edit / hapus absensi dan hapus karyawan (Owner & Developer) */
+  const jamInput = d => d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
+  function dialogAbsen(k, r) {
+    return new Promise(selesai => {
+      const d = document.createElement('dialog');
+      d.className = 'pop lebar';
+      d.innerHTML = `<form method="dialog"><div class="pop-ikon" aria-hidden="true">🕘</div><p></p>
+        <label>Tanggal <input type="date" name="tgl" value="${esc(r?.tgl || hariIni())}" ${r ? 'readonly' : ''} required></label>
+        <label>Jam masuk <input type="time" name="masuk" value="${jamInput(r?.a)}" required></label>
+        <label>Jam pulang (boleh kosong) <input type="time" name="pulang" value="${jamInput(r?.b)}"></label>
+        <div class="pop-aksi"><button value="" class="btn btn-ghost" formnovalidate>Batal</button><button value="ya" class="btn btn-primary">Simpan</button></div></form>`;
+      d.querySelector('p').textContent = `${r ? 'Edit' : 'Tambah'} absensi ${k.nama}`;
+      d.addEventListener('close', () => {
+        const f = d.querySelector('form').elements;
+        selesai(d.returnValue === 'ya' ? { tgl: f.tgl.value, masuk: f.masuk.value, pulang: f.pulang.value } : null);
+        d.remove();
+      });
+      document.body.append(d); d.showModal();
+    });
+  }
+  async function aksiData(aksi, b, k, ulang) {
+    b.disabled = true;
+    const ts = (tgl, j) => firebase.firestore.Timestamp.fromDate(new Date(`${tgl}T${j}`));
+    try {
+      if (aksi === 'absenEdit' || aksi === 'absenTambah') {
+        const r = aksi === 'absenEdit' ? k.baris.find(x => x.tgl === b.dataset.absen) : null;
+        const v = await dialogAbsen(k, r);
+        if (!v) { b.disabled = false; return; }
+        if (!v.tgl || !v.masuk) { b.disabled = false; return window.poki.toast('Isi tanggal dan jam masuk.'); }
+        if (v.pulang && v.pulang <= v.masuk) { b.disabled = false; return window.poki.toast('Jam pulang harus setelah jam masuk.'); }
+        await db().doc(`absensi/${k.id}/hari/${v.tgl}`).set({ tgl: v.tgl, masuk: ts(v.tgl, v.masuk), ...(v.pulang ? { pulang: ts(v.tgl, v.pulang) } : {}) });
+        window.pokiCatat?.(r ? 'edit' : 'tambah', 'Absensi', `${k.nama} ${v.tgl}: ${v.masuk}–${v.pulang || '…'}${r ? ` (sebelumnya ${jamInput(r.a)}–${jamInput(r.b) || "…"})` : ''}`);
+      } else if (aksi === 'absenHapus') {
+        if (!await window.poki.popTanya(`Hapus absensi ${k.nama} tanggal ${b.dataset.absen}?`)) { b.disabled = false; return; }
+        await db().doc(`absensi/${k.id}/hari/${b.dataset.absen}`).delete();
+        window.pokiCatat?.('hapus', 'Absensi', `${k.nama} ${b.dataset.absen}`);
+      } else {
+        if (!await window.poki.popTanya(`Hapus karyawan ${k.nama} beserta absensi, gaji, bonus, dan suratnya? Tidak bisa dibatalkan.`)) { b.disabled = false; return; }
+        const ref = [], ambilSemua = async q => (await q.get()).forEach(d => ref.push(d.ref));
+        await Promise.all([ambilSemua(db().collection(`absensi/${k.id}/hari`)), ambilSemua(db().collection(`harian/${k.id}/hari`)), ambilSemua(db().collection('surat').where('uid', '==', k.id))]);
+        const pin = pinData.find(p => p.uid === k.id)?.pin;
+        ref.push(...['gaji', 'bonus', 'jadwal', 'stats'].map(c => db().doc(`${c}/${k.id}`)), ...(pin ? [db().doc(`fingerPin/${pin}`)] : []));
+        for (let i = 0; i < ref.length; i += 400) { const x = db().batch(); ref.slice(i, i + 400).forEach(r => x.delete(r)); await x.commit(); }
+        await db().doc(`users/${k.id}`).delete(); // terakhir, supaya bila gagal di tengah jalan akun masih bisa dihapus ulang
+        window.pokiCatat?.('hapus', 'Karyawan', `${k.nama} (${k.role}) dihapus`);
+      }
+      window.poki.toast('Tersimpan 🎉');
+      return ulang();
+    } catch (err) { window.poki.toast('Gagal. Cek internet dan publish Rules terbaru.'); }
+    b.disabled = false;
+  }
 
   const pustaka = () => window.jspdf ? Promise.resolve() : new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'),
     { src: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', onload: ok, onerror: no })));
@@ -244,8 +358,10 @@
       baris('Nama', k.nama); baris('Role', [k.role, ...(k.roleLain || [])].join(', '));
       baris('Hari masuk', k.baris.length); baris('Jam kerja / target', `${jm(k.kerja)} / ${jm(k.target)}`);
       p.line(12, t - 4, 136, t - 4); t += 3;
-      baris(k.pr.tipe === 'freelance' ? 'Upah per jam' : 'Gaji total', rp(k.gaji)); baris('Gaji didapat', rp(gajiDidapat(k))); k.bonus.forEach(x => baris(`Bonus ${x.ket}`.slice(0, 40), rp(x.nominal)));
+      baris(k.pr.tipe === 'freelance' ? 'Upah per jam' : 'Gaji pokok', rp(k.gaji)); baris('Gaji pokok didapat', rp(gajiDidapat(k))); k.bonus.forEach(x => baris(`Bonus ${x.ket}`.slice(0, 40), rp(x.nominal)));
+      k.kasbon.forEach(x => baris(`Kasbon ${new Date(x.dibuat).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}`, '-' + rp(x.nominal)));
       p.setFontSize(13); p.setFont(undefined, 'bold'); t += 3; baris('Diterima', rp(k.terima));
+      window.pokiCatat?.('unduh', 'Slip gaji', `${k.nama} ${periode}`);
       p.save(`Slip Gaji-${k.nama}-${k.role}-${m}-${y}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
       await new Promise(ok => setTimeout(ok, 500));
     }

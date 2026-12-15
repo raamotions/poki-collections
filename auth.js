@@ -100,7 +100,7 @@
       p = d.exists ? { ...d.data(), uid: u.uid } : null;
     } catch (e) { /* offline: pakai sesi tersimpan */ }
     if (p?.aktif === false) { await auth.signOut(); return pesan('Akses akun ini sudah dicabut oleh Owner.'); }
-    if (!p) { await auth.signOut(); return pesan('Profil akun tidak ditemukan. Pastikan Firestore sudah dibuat dan Rules di-Publish.'); }
+    if (!p) { await auth.signOut(); return pesan('Profil akun tidak ditemukan. Akun ini mungkin sudah dihapus Owner, atau Firestore/Rules belum siap.'); }
     try { localStorage.setItem(SESI, JSON.stringify(p)); } catch (e) { /* abaikan */ }
     masuk(p);
   }
