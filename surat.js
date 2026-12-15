@@ -93,16 +93,26 @@
     });
   };
 
-  let surat = [];
+  let surat = [], stopSurat = null;
+  // Kotak Surat dipantau langsung: pengajuan baru dari karyawan muncul tanpa muat ulang
   async function kotak() {
-    if (location.hash !== '#surat' || !BOS.includes(saya?.role)) return;
+    if (location.hash !== '#surat' || !BOS.includes(saya?.role)) { stopSurat?.(); stopSurat = null; return; }
+    if (stopSurat) return;
+    let siap = false;
     try {
-      surat = urut(await db().collection('surat').get()).filter(s => saya.role === 'Developer' || s.ke === 'semua' || s.ke === saya.uid);
       const saya_ = (await db().doc(`owners/${saya.uid}`).get()).data() || {};
       $('view-surat').innerHTML = `<section class="card"><h2>Nomor WhatsApp saya</h2><p class="hint">Dipakai karyawan untuk mengirim Kasbon ke Anda.</p>
         <div class="row"><input id="waNomor" inputmode="tel" placeholder="mis. 0812xxxxxxxx" value="${esc(saya_.wa ? '0' + saya_.wa.slice(2) : '')}" aria-label="Nomor WhatsApp"><button type="button" class="btn btn-primary btn-small" data-wa>Simpan</button></div></section>
-      <section class="card"><h2>Kotak Surat</h2>${surat.map(s => kartu(s, true)).join('') || '<p class="notice">Belum ada surat.</p>'}</section>`;
-    } catch (e) { $('view-surat').innerHTML = '<p class="status gagal">Surat gagal dimuat. Publish Rules terbaru.</p>'; }
+      <section class="card"><h2>Kotak Surat</h2><div id="kotakList"><p class="notice">Memuat…</p></div></section>`;
+    } catch (e) { $('view-surat').innerHTML = '<p class="status gagal">Surat gagal dimuat. Publish Rules terbaru.</p>'; return; }
+    stopSurat = db().collection('surat').onSnapshot(q => {
+      surat = urut(q).filter(s => saya.role === 'Developer' || s.ke === 'semua' || s.ke === saya.uid);
+      const el = $('kotakList');
+      if (!el) { stopSurat?.(); stopSurat = null; return; }
+      el.innerHTML = surat.map(s => kartu(s, true)).join('') || '<p class="notice">Belum ada surat.</p>';
+      if (siap) window.poki?.toast?.('Kotak Surat diperbarui.');
+      siap = true;
+    }, () => { $('view-surat').innerHTML = '<p class="status gagal">Surat gagal dimuat. Publish Rules terbaru.</p>'; stopSurat = null; });
   }
   $('view-surat').addEventListener('click', async e => {
     if (!e.target.closest('[data-wa]')) return;
@@ -136,6 +146,7 @@
     saya = e.detail;
     const bos = BOS.includes(saya?.role);
     $('navSurat').hidden = !bos;
+    stopSurat?.(); stopSurat = null;
     $('view-surat').innerHTML = '';
     if (bos && saya.role !== 'Developer') db().doc(`owners/${saya.uid}`).set({ nama: saya.nama, role: saya.role }, { merge: true }).catch(() => {}); // Developer tidak ditampilkan ke karyawan
     kotak();

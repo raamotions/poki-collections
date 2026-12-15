@@ -682,6 +682,9 @@ if (typeof document !== 'undefined') {
   const simMata = m => m === 'CNY' ? '¥' : 'Rp';
   const uangMata = (n, m) => simMata(m) + ' ' + n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
   const angkaIn = n => n > 0 ? String(n).replace('.', ',') : '';
+  // Database Produk memakai gram di layar; di penyimpanan tetap kg supaya Kalkulator dan Packing tidak berubah
+  const kgKeGram = kg => Math.round((Number(kg) || 0) * 1000 * 100) / 100;
+  const gramKeKg = g => Math.round(g * 1000) / 1e6;
   const dec = n => String(Math.round(n * 100) / 100).replace('.', ',');
   const idBaru = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -823,7 +826,8 @@ if (typeof document !== 'undefined') {
     $('dbHarga').dataset.sim = simMata($('dbMata').value);
     $('dbHarga').value = angkaIn(x.harga);
     formatUang($('dbHarga'));
-    [['dbIsi', 'isi'], ['dbBerat', 'berat'], ['dbP', 'p'], ['dbL', 'l'], ['dbT', 't']].forEach(([id, k]) => $(id).value = angkaIn(x[k]));
+    [['dbIsi', 'isi'], ['dbP', 'p'], ['dbL', 'l'], ['dbT', 't']].forEach(([id, k]) => $(id).value = angkaIn(x[k]));
+    $('dbBerat').value = angkaIn(kgKeGram(x.berat));
     $('dbJudul').textContent = dbEdit ? 'Edit produk' : 'Tambah produk';
     $('btnDbSimpan').textContent = dbEdit ? 'Simpan perubahan' : 'Simpan produk';
     $('btnDbBatal').hidden = !dbEdit;
@@ -833,7 +837,7 @@ if (typeof document !== 'undefined') {
   function dbSimpan() {
     const rec = {
       nama: $('dbNama').value.trim(), varian: $('dbVarian').value.trim(), warna: $('dbWarna').value.trim() || 'Random', kategori: $('dbKategori').value, exp: adaExp($('dbKategori').value) ? $('dbExp').value : '', supplier: $('dbSupplier').value.trim(), mata: $('dbMata').value,
-      harga: angka($('dbHarga').value), isi: angka($('dbIsi').value), berat: angka($('dbBerat').value),
+      harga: angka($('dbHarga').value), isi: angka($('dbIsi').value), berat: gramKeKg(angka($('dbBerat').value)),
       p: angka($('dbP').value), l: angka($('dbL').value), t: angka($('dbT').value)
     };
     const sku = $('dbSku').value.trim() || (dbEdit && db.find(x => x.id === dbEdit)?.sku) || dbSkuBaru(rec.nama, rec.varian, rec.warna);
@@ -900,7 +904,7 @@ if (typeof document !== 'undefined') {
       <td class="kanan">${x.harga > 0 ? uangMata(x.harga, x.mata) : '–'}</td>
       <td class="kanan">${x.isi > 0 ? num(x.isi) : '–'}</td>
       <td class="kanan">${x.p > 0 && x.l > 0 && x.t > 0 ? `${num(x.p, 2)} × ${num(x.l, 2)} × ${num(x.t, 2)}` : '–'}</td>
-      <td class="kanan">${x.berat > 0 ? num(x.berat, 3) + ' kg' : '–'}</td>
+      <td class="kanan">${x.berat > 0 ? num(kgKeGram(x.berat), 2) + ' g' : '–'}</td>
       <td class="kanan"><button type="button" class="btn btn-primary btn-small" data-aksi="db-calc" data-id="${esc(x.id)}">Ke Kalkulator</button>
         <button type="button" class="btn btn-ghost btn-small" data-aksi="db-label" data-id="${esc(x.id)}">Label</button>
         <button type="button" class="btn btn-ghost btn-small" data-aksi="db-edit" data-id="${esc(x.id)}">Edit</button>
@@ -956,7 +960,7 @@ if (typeof document !== 'undefined') {
     mata: ['mata uang', 'currency', 'matauang'],
     harga: ['harga', 'harga beli', 'harga modal', 'price', 'harga (rp)', 'harga (¥)', 'harga satuan'],
     isi: ['isi per dus', 'isi/dus', 'isi dus', 'isi', 'pcs per dus', 'qty per carton', 'isi per karton'],
-    berat: ['berat', 'berat per pcs', 'berat (kg)', 'berat/pcs', 'weight'],
+    berat: ['berat', 'berat per pcs', 'berat (gram)', 'berat (g)', 'berat (gr)', 'berat gram', 'berat (kg)', 'berat/pcs', 'weight'],
     p: ['panjang', 'panjang (cm)', 'p', 'length'],
     l: ['lebar', 'lebar (cm)', 'l', 'width'],
     t: ['tinggi', 'tinggi (cm)', 't', 'height']
@@ -978,7 +982,7 @@ if (typeof document !== 'undefined') {
       if (!r.some(x => String(x ?? '').trim())) continue;
       const mata = /cny|yuan|rmb|¥/i.test(teks(r, 'mata')) || /¥/.test(teks(r, 'harga')) ? 'CNY' : 'IDR';
       const x = { sku: teks(r, 'sku').toUpperCase(), nama: teks(r, 'nama'), varian: teks(r, 'varian'), warna: teks(r, 'warna') || 'Random', kategori: teks(r, 'kategori'), exp: c.exp >= 0 ? tglExp(r[c.exp]) : '', expAsal: c.exp >= 0 ? String(r[c.exp] ?? '').trim() : '', supplier: teks(r, 'supplier'), mata,
-        harga: num_(r, 'harga'), isi: num_(r, 'isi'), berat: num_(r, 'berat'), p: num_(r, 'p'), l: num_(r, 'l'), t: num_(r, 't'), salah: '', pakai: true };
+        harga: num_(r, 'harga'), isi: num_(r, 'isi'), berat: gramKeKg(num_(r, 'berat') * (/kg/.test(judul[c.berat] || '') ? 1000 : 1)), p: num_(r, 'p'), l: num_(r, 'l'), t: num_(r, 't'), salah: '', pakai: true };
       x.salah = !x.nama && !x.sku ? 'Nama kosong'
         : ['harga', 'isi', 'berat', 'p', 'l', 't'].some(k => !(x[k] >= 0)) ? 'Ada angka yang salah'
         : !Number.isInteger(x.isi) ? 'Isi per dus harus bilangan bulat'
@@ -1022,7 +1026,7 @@ if (typeof document !== 'undefined') {
     $('dbMassalBody').innerHTML = dbMassal.map((m, i) => `<tr${m.salah ? ' class="salah"' : ''}>
       <td class="kiri"><input type="checkbox" data-m="${i}"${m.pakai ? ' checked' : ''}${m.salah ? ' disabled' : ''} aria-label="Simpan ${esc(m.nama)}"></td>
       <td class="kiri">${m.sku ? esc(m.sku) : '–'}</td><td class="kiri">${esc(namaProduk(m) || '–')}</td><td class="kiri">${esc(m.kategori || '–')}</td><td class="kiri">${m.exp && adaExp(m.kategori || m.cocok?.kategori || kategori[0]) ? tglTampil(m.exp) : '–'}</td><td class="kiri">${esc(m.supplier || '–')}</td>
-      <td class="kanan">${m.harga > 0 ? uangMata(m.harga, m.mata) : '–'}</td><td class="kanan">${m.isi > 0 ? num(m.isi) : '–'}</td><td class="kanan">${m.berat > 0 ? num(m.berat, 3) : '–'}</td>
+      <td class="kanan">${m.harga > 0 ? uangMata(m.harga, m.mata) : '–'}</td><td class="kanan">${m.isi > 0 ? num(m.isi) : '–'}</td><td class="kanan">${m.berat > 0 ? num(kgKeGram(m.berat), 2) : '–'}</td>
       <td class="kanan">${m.p > 0 && m.l > 0 && m.t > 0 ? `${num(m.p, 2)}×${num(m.l, 2)}×${num(m.t, 2)}` : '–'}</td>
       <td class="kiri">${esc(m.salah || m.status || '')}</td></tr>`).join('');
     const n = dbMassal.filter(m => m.pakai && !m.salah).length;

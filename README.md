@@ -32,6 +32,10 @@ Sekarang `sinkron.js` menyalin data itu ke koleksi `bisnis`:
 - **Cairkan gaji** (Owner & Developer, Kelola per karyawan): isi nominal, tanggal gaji dari sampai tanggal, klik Cairkan. Gaji total dan Gaji didapat karyawan langsung berkurang (dihitung pada bulan tanggal pencairan), dan karyawan mendapat notifikasi "Gaji dicairkan" berisi periode dan nominal. Pencairan yang keliru bisa **Batalkan**. Perlu Publish `firestore.rules` terbaru (koleksi `pencairan`, batas `maxKasbon`).
 - Kartu **Bonus bulan ini** di akun karyawan diganti **Cuti / Sakit / Alpha (hari)**. Alpha = status Alpa dari Owner + hari kerja yang sudah lewat tanpa absen dan tanpa keterangan.
 
+- **Gabung otomatis antar akun**: sebelum menyimpan ke cloud, aplikasi membaca isi cloud terbaru lalu menggabungkannya (berdasarkan id) dengan data perangkat ini, sehingga data yang diinput akun lain tidak lagi tertimpa. Data yang sengaja dihapus di perangkat ini tidak dimunculkan lagi. Bila dua orang mengubah **record yang sama**, versi yang terakhir menyimpan menang.
+- **Realtime**: data usaha dan Etalase tampil langsung di semua akun. Kotak Surat dan kartu Karyawan di profil Owner (absensi, kasbon, cuti/sakit, pencairan) ikut diperbarui langsung tanpa memuat ulang; isian yang sedang diketik tidak terhapus. Pemberitahuan menyebut siapa yang mengubah data.
+- **Database Produk**: berat per pcs diisi dalam **gram** (tersimpan sebagai kg di belakang layar, jadi Kalkulator dan Packing tetap benar). Upload massal: kolom Berat dibaca sebagai gram, kecuali judulnya "Berat (kg)".
+
 ## Menu
 Di PC, menu berada di bar atas. Di HP, sidebar kanan dibuka lewat tombol **Menu** di header.
 

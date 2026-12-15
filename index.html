@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=28">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body class="terkunci">
   <div id="login">
@@ -361,11 +361,11 @@
             <small>.xlsx, .xls, .csv, atau .pdf · maksimal 10 MB</small>
           </div>
           <input id="dbFileMassal" type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf" multiple hidden>
-          <p class="hint">Judul kolom yang dikenali: <b>SKU</b>, <b>Nama Produk</b>, <b>Varian</b>, <b>Warna</b>, <b>Kategori</b>, <b>Exp Date</b> (hanya dipakai untuk kategori Makanan Anjing), <b>Supplier</b>, <b>Mata Uang</b>, <b>Harga</b>, <b>Isi per Dus</b>, <b>Berat</b>, <b>Panjang</b>, <b>Lebar</b>, <b>Tinggi</b>. Hanya Nama Produk yang wajib. SKU yang diisi dipakai apa adanya (SKU yang sudah ada diperbarui). SKU yang kosong dibuat otomatis dari nama, varian, dan warna. PDF harus berupa tabel bertulisan, bukan hasil scan.</p>
+          <p class="hint">Judul kolom yang dikenali: <b>SKU</b>, <b>Nama Produk</b>, <b>Varian</b>, <b>Warna</b>, <b>Kategori</b>, <b>Exp Date</b> (hanya dipakai untuk kategori Makanan Anjing), <b>Supplier</b>, <b>Mata Uang</b>, <b>Harga</b>, <b>Isi per Dus</b>, <b>Berat</b> (dalam gram; kolom berjudul "Berat (kg)" tetap dibaca sebagai kg), <b>Panjang</b>, <b>Lebar</b>, <b>Tinggi</b>. Hanya Nama Produk yang wajib. SKU yang diisi dipakai apa adanya (SKU yang sudah ada diperbarui). SKU yang kosong dibuat otomatis dari nama, varian, dan warna. PDF harus berupa tabel bertulisan, bukan hasil scan.</p>
           <p id="dbMassalPesan" class="notice" role="status"></p>
           <div id="dbMassal" hidden>
             <div class="table-wrap"><table>
-              <thead><tr><th class="kiri">Simpan</th><th class="kiri">SKU</th><th class="kiri">Nama · varian · warna</th><th class="kiri">Kategori</th><th class="kiri">Exp date</th><th class="kiri">Supplier</th><th class="kanan">Harga</th><th class="kanan">Isi/dus</th><th class="kanan">Berat</th><th class="kanan">Dimensi</th><th class="kiri">Status</th></tr></thead>
+              <thead><tr><th class="kiri">Simpan</th><th class="kiri">SKU</th><th class="kiri">Nama · varian · warna</th><th class="kiri">Kategori</th><th class="kiri">Exp date</th><th class="kiri">Supplier</th><th class="kanan">Harga</th><th class="kanan">Isi/dus</th><th class="kanan">Berat (g)</th><th class="kanan">Dimensi</th><th class="kiri">Status</th></tr></thead>
               <tbody id="dbMassalBody"></tbody>
             </table></div>
             <div class="actions"><button type="button" id="dbMassalSimpan" class="btn btn-primary">Simpan produk terpilih</button><button type="button" id="dbMassalBatal" class="btn btn-ghost">Batal</button></div>
@@ -392,7 +392,7 @@
             </label>
             <label>Harga <input id="dbHarga" class="uang" inputmode="decimal"></label>
             <label>Isi per dus (pcs) <input id="dbIsi" inputmode="numeric"></label>
-            <label>Berat per pcs (kg) <input id="dbBerat" inputmode="decimal"></label>
+            <label>Berat per pcs (gram) <input id="dbBerat" inputmode="decimal" placeholder="mis. 500"></label>
             <div class="dim-box">
               <span class="dim-title">Dimensi dus (P × L × T, cm)</span>
               <div class="dim-grid">
@@ -416,7 +416,7 @@
             <input id="dbCari" type="search" placeholder="Cari nama / SKU / supplier" aria-label="Cari produk">
           </div>
           <div class="table-wrap"><table>
-            <thead><tr><th class="kiri">SKU</th><th class="kiri">Barcode &amp; QR</th><th class="kiri">Nama</th><th class="kiri">Kategori</th><th class="kiri">Exp date</th><th class="kiri">Supplier</th><th class="kanan">Harga</th><th class="kanan">Isi/dus</th><th class="kanan">Dimensi (cm)</th><th class="kanan">Berat</th><th class="kanan">Aksi</th></tr></thead>
+            <thead><tr><th class="kiri">SKU</th><th class="kiri">Barcode &amp; QR</th><th class="kiri">Nama</th><th class="kiri">Kategori</th><th class="kiri">Exp date</th><th class="kiri">Supplier</th><th class="kanan">Harga</th><th class="kanan">Isi/dus</th><th class="kanan">Dimensi (cm)</th><th class="kanan">Berat (g)</th><th class="kanan">Aksi</th></tr></thead>
             <tbody id="dbBody"></tbody>
           </table></div>
         </section>
@@ -560,15 +560,15 @@
   </dialog>
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/JsBarcode.min.js"></script>
-  <script src="script.js?v=28"></script>
-  <script src="firebase-config.js?v=28"></script>
-  <script src="auth.js?v=28"></script>
-  <script src="sinkron.js?v=28"></script>
-  <script src="toko.js?v=28"></script>
-  <script src="surat.js?v=28"></script>
-  <script src="riwayat.js?v=28"></script>
-  <script src="aktif.js?v=28"></script>
-  <script src="karyawan.js?v=28"></script>
-  <script src="profil.js?v=28"></script>
+  <script src="script.js?v=30"></script>
+  <script src="firebase-config.js?v=30"></script>
+  <script src="auth.js?v=30"></script>
+  <script src="sinkron.js?v=30"></script>
+  <script src="toko.js?v=30"></script>
+  <script src="surat.js?v=30"></script>
+  <script src="riwayat.js?v=30"></script>
+  <script src="aktif.js?v=30"></script>
+  <script src="karyawan.js?v=30"></script>
+  <script src="profil.js?v=30"></script>
 </body>
 </html>

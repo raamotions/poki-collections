@@ -223,7 +223,47 @@
     stopAkt = () => { subs.forEach(u => u()); stopAkt = null; };
   }
 
+  const tabelAbsen = k => `<tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Lama</th><th></th></tr>
+    ${k.baris.map(r => `<tr><td>${esc(r.tgl)}</td><td>${jam(r.a)}</td><td>${jam(r.b)}</td><td>${jm(r.lama)}</td><td><button type="button" class="btn btn-ghost btn-small" data-aksi="absenEdit" data-absen="${esc(r.tgl)}">Edit</button><button type="button" class="btn btn-danger btn-small" data-aksi="absenHapus" data-absen="${esc(r.tgl)}">Hapus</button></td></tr>`).join('') || '<tr><td colspan="5">Belum ada absensi.</td></tr>'}`;
+  const ringkasK = k => `${k.baris.length} hari, ${jm(k.total)}. Terima ${rp(k.terima)}`;
+  const daftarCair = k => k.cair.length ? `<p class="hint">Sudah dicairkan periode ini</p>${k.cair.map(x => `<div class="cair-baris"><span>${esc(tglPendek(x.dari))} s.d. ${esc(tglPendek(x.sampai))}<small>${rp(x.nominal)}</small></span><button type="button" class="btn btn-danger btn-small" data-aksi="batalCair" data-cair="${esc(x.id)}">Batalkan</button></div>`).join('')}` : '';
+  const infoKasbon = k => `Kasbon bulan ini ${rp(k.totalKasbon)}${k.maxKasbon ? `, sisa batas ${rp(Math.max(0, k.maxKasbon - k.totalKasbon))}` : ''}. Karyawan tidak bisa mengajukan kasbon di atas batas ini. Tekan Simpan untuk menyimpan.`;
+
+  /* Kartu Karyawan diperbarui langsung (absensi, kasbon, cuti/sakit, pencairan) tanpa menghapus isian yang sedang diketik Owner */
+  let stopLive = null, tundaLive = null;
+  function liveMulai(box) {
+    stopLive?.();
+    const subs = [];
+    const segar = () => {
+      clearTimeout(tundaLive);
+      tundaLive = setTimeout(async () => {
+        if (!document.body.contains(box)) return stopLive?.();
+        try {
+          const baru = await Promise.all(data.map(k => ambil(k.id, k)));
+          if (!document.body.contains(box)) return;
+          data = baru;
+          box.querySelectorAll('.kary[data-i]').forEach(el => {
+            const k = data[el.dataset.i];
+            if (!k) return;
+            el.querySelector('.kary-atas small').textContent = ringkasK(k);
+            const t = el.querySelector('.tabel-absen'); if (t) t.innerHTML = tabelAbsen(k);
+            const c = el.querySelector('.cair-daftar'); if (c) c.innerHTML = daftarCair(k);
+            const h = el.querySelector('.info-kasbon'); if (h) h.textContent = infoKasbon(k);
+          });
+        } catch (e) { /* percobaan berikutnya saat ada perubahan lagi */ }
+      }, 700);
+    };
+    const pantau = ref => { let awal = true; subs.push(ref.onSnapshot(() => { if (awal) { awal = false; return; } segar(); }, () => {})); };
+    pantau(db().collection('surat')); pantau(db().collection('pencairan'));
+    for (const k of data) {
+      pantau(db().collection(`absensi/${k.id}/hari`).where('tgl', '>=', `${bulan}-01`).where('tgl', '<=', `${bulan}-31`));
+      pantau(db().collection(`harian/${k.id}/hari`).where('tgl', '>=', `${bulan}-01`).where('tgl', '<=', `${bulan}-31`));
+    }
+    stopLive = () => { subs.forEach(u => u()); clearTimeout(tundaLive); stopLive = null; };
+  }
+
   window.pokiBos = async (wadah, bawaan) => {
+    stopLive?.();
     stopAkt?.(); clearInterval(stopTik);
     const [j, u, pn] = await Promise.all([db().doc('config/jadwal').get(), db().collection('users').where('role', 'in', STAF).get(),
       db().collection('fingerPin').get().catch(() => ({ docs: [] }))]);
@@ -257,10 +297,9 @@
         <div class="pilihan">${cek('semua', '', 'Pilih semua', false)}<button class="btn btn-primary btn-small" data-aksi="slipPilih">Unduh slip terpilih</button></div>
         ${data.map((k, i) => `<div class="kary" data-i="${i}">
           <div class="kary-atas">${cek('pilih', i, '', false)}<div><b>${esc(k.nama)}</b> <span class="tag">${esc(k.role)}</span>${k.aktif === false ? ' <span class="tag">Akses dicabut</span>' : ''}
-            <small>${k.baris.length} hari, ${jm(k.total)}. Terima ${rp(k.terima)}</small></div></div>
+            <small>${ringkasK(k)}</small></div></div>
           <details><summary>Kelola</summary>
-            <div class="table-wrap"><table class="tabel-absen"><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Lama</th><th></th></tr>
-              ${k.baris.map(r => `<tr><td>${esc(r.tgl)}</td><td>${jam(r.a)}</td><td>${jam(r.b)}</td><td>${jm(r.lama)}</td><td><button type="button" class="btn btn-ghost btn-small" data-aksi="absenEdit" data-absen="${esc(r.tgl)}">Edit</button><button type="button" class="btn btn-danger btn-small" data-aksi="absenHapus" data-absen="${esc(r.tgl)}">Hapus</button></td></tr>`).join('') || '<tr><td colspan="5">Belum ada absensi.</td></tr>'}</table></div>
+            <div class="table-wrap"><table class="tabel-absen">${tabelAbsen(k)}</table></div>
             <button type="button" class="btn btn-ghost btn-small" data-aksi="absenTambah">+ Tambah absensi</button>
             <label>Nama <input class="kNama" value="${esc(k.nama)}" autocapitalize="characters"></label>
             <div class="grid"><label>Scan bulan ini <input class="kScanB" inputmode="numeric" value="${k.scan['b' + bulan] || 0}"></label><label>Scan keseluruhan <input class="kScanT" inputmode="numeric" value="${k.scan.total || 0}"></label></div>
@@ -274,7 +313,7 @@
             <label>PIN fingerprint (nomor ID di mesin) <input class="kPin" inputmode="numeric" value="${esc(pinData.find(p => p.uid === k.id)?.pin || '')}"></label>
             <label>Gaji per bulan (Freelance: upah per jam) <input class="kGaji rp-input" inputmode="numeric" placeholder="Rp 0" value="${window.pokiRpTeks(k.gaji)}"></label>
             <label>Maksimal kasbon (total per bulan, kosongkan = tanpa batas) <input class="kMaxKasbon rp-input" inputmode="numeric" placeholder="Rp 0" value="${window.pokiRpTeks(k.maxKasbon)}"></label>
-            <p class="hint">Kasbon bulan ini ${rp(k.totalKasbon)}${k.maxKasbon ? `, sisa batas ${rp(Math.max(0, k.maxKasbon - k.totalKasbon))}` : ''}. Karyawan tidak bisa mengajukan kasbon di atas batas ini. Tekan Simpan untuk menyimpan.</p>
+            <p class="hint info-kasbon">${infoKasbon(k)}</p>
             <p class="hint">Bonus periode ini</p><div class="bonus-daftar">${k.bonus.map(barisBonus).join('')}</div>
             <button type="button" class="btn btn-ghost btn-small" data-aksi="tambahBonus">+ Tambah bonus</button>
             <div class="cair-box"><p class="hint"><b>Cairkan gaji</b></p>
@@ -282,7 +321,7 @@
               <div class="grid"><label>Gaji dari tanggal <input type="date" class="cDari"></label><label>Sampai tanggal <input type="date" class="cSampai"></label></div>
               <button type="button" class="btn btn-primary btn-block" data-aksi="cairkan">Cairkan</button>
               <p class="hint">Langsung mengurangi Gaji total dan Gaji didapat karyawan, dan muncul notifikasi di akunnya.</p>
-              ${k.cair.length ? `<p class="hint">Sudah dicairkan periode ini</p>${k.cair.map(x => `<div class="cair-baris"><span>${esc(tglPendek(x.dari))} s.d. ${esc(tglPendek(x.sampai))}<small>${rp(x.nominal)}</small></span><button type="button" class="btn btn-danger btn-small" data-aksi="batalCair" data-cair="${esc(x.id)}">Batalkan</button></div>`).join('')}` : ''}</div>
+              <div class="cair-daftar">${daftarCair(k)}</div></div>
             <div class="actions"><button class="btn btn-primary" data-aksi="simpan">Simpan</button><button class="btn btn-ghost" data-aksi="slip">Unduh slip</button>
               <button class="btn btn-danger" data-aksi="akses">${k.aktif === false ? 'Pulihkan akses' : 'Cabut akses'}</button></div>
             <button type="button" class="btn btn-danger btn-block hapus-karyawan" data-aksi="hapusKaryawan">Hapus karyawan ini</button>
@@ -293,6 +332,7 @@
     $('fgTgl').addEventListener('change', fgMulai);
     fgMulai();
     aktMulai(box);
+    liveMulai(box);
     $('aktTgl').addEventListener('change', () => aktMulai(box));
     box.addEventListener('change', e => {
       if (e.target.id === 'bosBulan' && e.target.value) { bulan = e.target.value; ulang(); }
@@ -448,7 +488,7 @@
     if (izin && v !== 'profil' && !izin.includes(v)) location.hash = izin[0] || 'profil';
   }
   document.addEventListener('poki-masuk', e => {
-    stopFg?.(); stopFg = null; stopAkt?.(); clearInterval(stopTik);
+    stopFg?.(); stopFg = null; stopAkt?.(); clearInterval(stopTik); stopLive?.();
     const p = e.detail;
     izin = p && STAF.includes(p.role) && Array.isArray(p.menu) ? p.menu : null;
     document.querySelectorAll('.sidebar a[data-view]').forEach(a => { a.style.display = !izin || izin.includes(a.dataset.view) ? '' : 'none'; });

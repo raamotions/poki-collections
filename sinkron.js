@@ -5,13 +5,13 @@
 (() => {
   const $ = id => document.getElementById(id);
   const POTONG = 250000;          // karakter per dokumen (batas dokumen Firestore ±1 MiB)
-  const TUNDA = 900;              // ms menunggu ketikan berhenti sebelum mengirim
-  const K_ANTRI = 'poki-sync-antri', K_PERNAH = 'poki-sync-pernah';
+  const TUNDA = 400;              // ms menunggu ketikan berhenti sebelum mengirim
+  const K_ANTRI = 'poki-sync-antri', K_PERNAH = 'poki-sync-pernah', K_DASAR = 'poki-sync-dasar';
   const NAMA = { 'poki-rules-v2': 'Rules', 'poki-kategori': 'Kategori', 'poki-data': 'Data Barang', 'poki-po': 'Pembuatan PO', 'poki-db': 'Database Produk',
     'poki-admin': 'Profil usaha', 'poki-retur': 'Retur', 'poki-po-seri': 'Nomor PO', 'poki-jual': 'Penjualan', 'poki-scan-barang': 'Scan Barang' };
 
   let saya = null, stop = null, aktif = false, menerapkan = false, awal = true, terakhir = null, kerja = Promise.resolve();
-  const nCloud = new Map(), tunda = new Map();
+  const nCloud = new Map(), tunda = new Map(), olehCloud = new Map();
   let cloudAkhir = new Map();
 
   const col = () => firebase.firestore().collection('bisnis');
@@ -20,6 +20,11 @@
   const simpanLokal = (k, t) => { try { localStorage.setItem(k, t); return true; } catch (e) { return false; } };
   const antri = () => { try { return new Set(JSON.parse(localStorage.getItem(K_ANTRI)) || []); } catch (e) { return new Set(); } };
   const simpanAntri = s => { try { localStorage.setItem(K_ANTRI, JSON.stringify([...s])); } catch (e) { /* abaikan */ } };
+  // id data yang terakhir sama dengan cloud: yang hilang dari perangkat ini sesudahnya berarti sengaja dihapus di sini
+  const dasar = () => { try { return JSON.parse(localStorage.getItem(K_DASAR)) || {}; } catch (e) { return {}; } };
+  const catatDasar = (k, teks) => {
+    try { const v = JSON.parse(teks); if (!punyaId(v)) return; const d = dasar(); d[k] = v.map(x => String(x.id)); localStorage.setItem(K_DASAR, JSON.stringify(d)); } catch (e) { /* abaikan */ }
+  };
   const jam = d => d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
   function status(t, jenis = '') {
@@ -37,7 +42,7 @@
     const meta = new Map(), potong = new Map();
     snap.forEach(d => {
       const i = d.id.indexOf('~');
-      if (i < 0) meta.set(d.id, d.data());
+      if (i < 0) { meta.set(d.id, d.data()); olehCloud.set(d.id, d.data().oleh || ''); }
       else {
         const k = d.id.slice(0, i);
         if (!potong.has(k)) potong.set(k, []);
@@ -53,16 +58,37 @@
     return out;
   }
 
+  /* Menggabungkan data perangkat ini dengan isi cloud TERBARU sebelum menulis, supaya yang diinput akun lain tidak tertimpa.
+     Hanya daftar bernomor id (Data Barang, PO, Produk, Retur, Penjualan, Scan) yang digabung; data lain tetap yang terakhir menyimpan. */
+  function gabungKirim(k, lokalTeks, cloudTeks) {
+    if (cloudTeks == null || cloudTeks === lokalTeks) return lokalTeks;
+    let a, b;
+    try { a = JSON.parse(lokalTeks); b = JSON.parse(cloudTeks); } catch (e) { return lokalTeks; }
+    if (k === 'poki-po-seri') { const g = gabung(k, a, b, true); return g === undefined ? lokalTeks : JSON.stringify(g); }
+    if (!(punyaId(a) && punyaId(b))) return lokalTeks;
+    const idA = new Set(a.map(x => String(x.id))), dihapus = new Set((dasar()[k] || []).filter(i => !idA.has(i)));
+    return JSON.stringify(gabung(k, a, b, true).filter(x => idA.has(String(x.id)) || !dihapus.has(String(x.id))));
+  }
+
   async function kirim(k, teks) {
-    const bagian = [];
-    for (let i = 0; i < teks.length; i += POTONG) bagian.push(teks.slice(i, i + POTONG));
-    if (!bagian.length) bagian.push('');
-    const b = firebase.firestore().batch();
-    bagian.forEach((s, i) => b.set(col().doc(`${k}~${i}`), { s }));
-    for (let i = bagian.length; i < (nCloud.get(k) || 0); i++) b.delete(col().doc(`${k}~${i}`));
-    b.set(col().doc(k), { n: bagian.length, oleh: saya?.nama || '', waktu: firebase.firestore.FieldValue.serverTimestamp() });
-    await b.commit();
-    nCloud.set(k, bagian.length);
+    const f = firebase.firestore();
+    const hasil = await f.runTransaction(async tx => {
+      const meta = await tx.get(col().doc(k)), n0 = meta.exists ? meta.data().n || 0 : 0;
+      let cloudTeks = null;
+      if (n0) {
+        const ps = await Promise.all(Array.from({ length: n0 }, (_, i) => tx.get(col().doc(`${k}~${i}`))));
+        if (ps.every(p => p.exists)) cloudTeks = ps.map(p => p.data().s).join('');
+      }
+      const akhir = gabungKirim(k, teks, cloudTeks), bagian = [];
+      for (let i = 0; i < akhir.length; i += POTONG) bagian.push(akhir.slice(i, i + POTONG));
+      if (!bagian.length) bagian.push('');
+      bagian.forEach((s, i) => tx.set(col().doc(`${k}~${i}`), { s }));
+      for (let i = bagian.length; i < n0; i++) tx.delete(col().doc(`${k}~${i}`));
+      tx.set(col().doc(k), { n: bagian.length, oleh: saya?.nama || '', waktu: firebase.firestore.FieldValue.serverTimestamp() });
+      return { akhir, n: bagian.length };
+    });
+    nCloud.set(k, hasil.n);
+    return hasil.akhir;
   }
 
   async function kirimKunci(k) {
@@ -70,8 +96,13 @@
     const teks = lokal(k);
     if (teks == null || !aktif) return;
     try {
-      await kirim(k, teks);
-      if (lokal(k) === teks) { const a = antri(); a.delete(k); simpanAntri(a); }
+      const akhir = await kirim(k, teks);
+      if (akhir !== teks && lokal(k) === teks && simpanLokal(k, akhir)) { // ada data akun lain yang ikut tergabung
+        menerapkan = true;
+        try { window.pokiData?.muatUlang(); } finally { menerapkan = false; }
+        window.poki?.toast('Data dari akun lain digabung dengan data Anda.');
+      }
+      if (lokal(k) === akhir) { const a = antri(); a.delete(k); simpanAntri(a); catatDasar(k, akhir); }
       terakhir = new Date(); tampil();
     } catch (e) {
       status(e.code === 'permission-denied' ? 'Ditolak Firestore. Publish firestore.rules terbaru dulu (lihat README).' : 'Gagal mengirim ke cloud. Akan dicoba lagi saat ada perubahan atau tekan Sinkronkan sekarang.', 'error');
@@ -111,10 +142,10 @@
       const l = lokal(k), c = cloud.get(k);
       if (c == null && l == null) continue;
       if (c == null) { naik.push(k); continue; }
-      if (l === c) { a.delete(k); continue; }
-      if (l == null) { simpanLokal(k, c); ubah.push(k); continue; }
+      if (l === c) { a.delete(k); catatDasar(k, c); continue; }
+      if (l == null) { simpanLokal(k, c); catatDasar(k, c); ubah.push(k); continue; }
       const kotor = a.has(k);
-      if (pernah && !kotor) { simpanLokal(k, c); ubah.push(k); continue; } // cloud lebih baru
+      if (pernah && !kotor) { simpanLokal(k, c); catatDasar(k, c); ubah.push(k); continue; } // cloud lebih baru
       let x, y;
       try { x = JSON.parse(l); y = JSON.parse(c); } catch (e) { x = y = undefined; }
       let g = x === undefined ? undefined : gabung(k, x, y, kotor);
@@ -125,7 +156,7 @@
       const t = JSON.stringify(g);
       if (t !== l) { simpanLokal(k, t); ubah.push(k); }
       if (t !== c) naik.push(k);
-      else a.delete(k);
+      else { a.delete(k); catatDasar(k, c); }
     }
     simpanAntri(a);
     simpanLokal(K_PERNAH, '1');
@@ -139,13 +170,15 @@
     const a = antri(), ubah = [];
     for (const k of kunci()) {
       const c = cloud.get(k);
-      if (c == null || c === lokal(k) || a.has(k) || tunda.has(k)) continue;
-      if (simpanLokal(k, c)) ubah.push(k);
+      if (c == null || c === lokal(k) || tunda.has(k)) continue;
+      if (a.has(k)) { kirimKunci(k); continue; } // ada perubahan lokal yang belum terkirim: gabungkan dengan cloud, jangan diabaikan
+      if (simpanLokal(k, c)) { catatDasar(k, c); ubah.push(k); }
     }
     if (ubah.length) {
       menerapkan = true;
       try { window.pokiData?.muatUlang(); } finally { menerapkan = false; }
-      window.poki?.toast(`Data diperbarui dari perangkat lain: ${ubah.map(k => NAMA[k] || k).join(', ')}`);
+      const siapa = [...new Set(ubah.map(k => olehCloud.get(k)).filter(Boolean))];
+      window.poki?.toast(`Data diperbarui${siapa.length ? ' oleh ' + siapa.join(', ') : ' dari perangkat lain'}: ${ubah.map(k => NAMA[k] || k).join(', ')}`);
     }
     terakhir = new Date(); tampil();
   }
