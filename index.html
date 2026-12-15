@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=30">
+  <link rel="stylesheet" href="style.css?v=32">
 </head>
 <body class="terkunci">
   <div id="login">
@@ -82,7 +82,6 @@
         <section class="card">
           <div class="card-head">
             <h2>2. Daftar barang</h2>
-            <button type="button" id="btnContoh" class="btn btn-ghost">Isi contoh</button>
           </div>
           <div class="db-pick">
             <select id="dbPilih" aria-label="Pilih produk dari Database Produk"></select>
@@ -375,6 +374,13 @@
         <section class="card">
           <h2 id="dbJudul">Tambah produk</h2>
           <div class="grid">
+            <div class="wide foto-box">
+              <span class="dim-title">Foto produk (opsional, kosong = ikon anjing 🐶)</span>
+              <div class="foto-row">
+                <span id="dbFotoPrev" class="foto-prev" aria-hidden="true">🐶</span>
+                <div class="foto-aksi"><input type="file" id="dbFoto" accept="image/*" aria-label="Upload foto produk"><button type="button" id="btnDbFotoHapus" class="btn btn-ghost btn-small" hidden>Hapus foto</button></div>
+              </div>
+            </div>
             <label class="wide">Nama produk <input id="dbNama" placeholder="mis. Mainan Anjing Balon"></label>
             <label>Varian <input id="dbVarian" placeholder="kosong = tanpa varian"></label>
             <label>Warna <input id="dbWarna" placeholder="kosong = Random"></label>
@@ -412,6 +418,7 @@
         <section class="card">
           <div class="card-head">
             <h2>Daftar produk <span id="dbJumlah" class="tag"></span></h2>
+            <button type="button" id="btnDbTambah" class="btn btn-primary">+ Tambah produk</button>
             <button type="button" id="btnDbLabel" class="btn btn-ghost">Cetak semua label SKU</button>
             <input id="dbCari" type="search" placeholder="Cari nama / SKU / supplier" aria-label="Cari produk">
           </div>
@@ -560,15 +567,15 @@
   </dialog>
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/JsBarcode.min.js"></script>
-  <script src="script.js?v=30"></script>
-  <script src="firebase-config.js?v=30"></script>
-  <script src="auth.js?v=30"></script>
-  <script src="sinkron.js?v=30"></script>
-  <script src="toko.js?v=30"></script>
-  <script src="surat.js?v=30"></script>
-  <script src="riwayat.js?v=30"></script>
-  <script src="aktif.js?v=30"></script>
-  <script src="karyawan.js?v=30"></script>
-  <script src="profil.js?v=30"></script>
+  <script src="script.js?v=32"></script>
+  <script src="firebase-config.js?v=32"></script>
+  <script src="auth.js?v=32"></script>
+  <script src="sinkron.js?v=32"></script>
+  <script src="toko.js?v=32"></script>
+  <script src="surat.js?v=32"></script>
+  <script src="riwayat.js?v=32"></script>
+  <script src="aktif.js?v=32"></script>
+  <script src="karyawan.js?v=32"></script>
+  <script src="profil.js?v=32"></script>
 </body>
 </html>

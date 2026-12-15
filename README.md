@@ -34,6 +34,8 @@ Sekarang `sinkron.js` menyalin data itu ke koleksi `bisnis`:
 
 - **Gabung otomatis antar akun**: sebelum menyimpan ke cloud, aplikasi membaca isi cloud terbaru lalu menggabungkannya (berdasarkan id) dengan data perangkat ini, sehingga data yang diinput akun lain tidak lagi tertimpa. Data yang sengaja dihapus di perangkat ini tidak dimunculkan lagi. Bila dua orang mengubah **record yang sama**, versi yang terakhir menyimpan menang.
 - **Realtime**: data usaha dan Etalase tampil langsung di semua akun. Kotak Surat dan kartu Karyawan di profil Owner (absensi, kasbon, cuti/sakit, pencairan) ikut diperbarui langsung tanpa memuat ulang; isian yang sedang diketik tidak terhapus. Pemberitahuan menyebut siapa yang mengubah data.
+- **Database Produk**: **Edit** dan **+ Tambah produk** (di card Daftar produk) membuka formulir sebagai popup. Klik Barcode atau QR di tabel untuk melihatnya besar beserta SKU. Barcode dan QR selalu mengikuti SKU terbaru. Tombol "Isi contoh" di Kalkulator sudah dihapus.
+- **Foto produk** (Database Produk, form Tambah/Edit): upload foto produk; tanpa foto tampil ikon anjing 🐶. Foto dipotong persegi dan dikecilkan (240 px) agar ringan, tersimpan di data produk dan ikut tersinkron.
 - **Database Produk**: berat per pcs diisi dalam **gram** (tersimpan sebagai kg di belakang layar, jadi Kalkulator dan Packing tetap benar). Upload massal: kolom Berat dibaca sebagai gram, kecuali judulnya "Berat (kg)".
 
 ## Menu

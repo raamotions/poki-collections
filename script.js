@@ -533,11 +533,6 @@ if (typeof document !== 'undefined') {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const CONTOH = [
-    { nama: 'Barang A', kategori: 'Makanan Anjing', harga: '15.400', qty: '1000', isi: '48', berat: '0,5', p: '41', l: '41', t: '21' },
-    { nama: 'Barang B', kategori: 'Aksesoris Anjing', harga: '3.000', qty: '1000', isi: '500', berat: '0,2', p: '20', l: '20', t: '20' }
-  ];
-
   function muat(barang, opsi = {}) {
     OPSI.forEach(id => $(id).value = opsi[id] ?? bawaan[id]);
     $('daftar').innerHTML = '';
@@ -598,10 +593,6 @@ if (typeof document !== 'undefined') {
     }
   });
   $('btnTambah').addEventListener('click', () => { tambah(); perbarui(); });
-  $('btnContoh').addEventListener('click', async () => {
-    if (bacaForm().some(b => b.harga) && !await popTanya('Ganti data sekarang dengan contoh?')) return;
-    muat(CONTOH, { forwarder: '6.000.000', uangDapat: '5.000' });
-  });
   $('btnReset').addEventListener('click', async () => { if (await popTanya('Hapus semua data di kalkulator?')) muat([]); });
   $('btnSubmit').addEventListener('click', submit);
   $('btnCsv').addEventListener('click', unduhCsv);
@@ -741,7 +732,14 @@ if (typeof document !== 'undefined') {
 
   /* ================= Database Produk ================= */
 
-  let dbEdit = null;
+  let dbEdit = null, dbPopup = false, dbDialog = null, dbSlot = null, dbFotoIsi = '';
+  const fotoOk = f => typeof f === 'string' && f.startsWith('data:image/');
+  const dbFotoTampil = () => {
+    const p = $('dbFotoPrev');
+    p.style.backgroundImage = fotoOk(dbFotoIsi) ? `url(${dbFotoIsi})` : '';
+    p.textContent = fotoOk(dbFotoIsi) ? '' : '🐶';
+    $('btnDbFotoHapus').hidden = !fotoOk(dbFotoIsi);
+  };
   /* Exp date: hanya untuk kategori Makanan Anjing */
   const adaExp = kat => String(kat || '').trim().toLowerCase() === 'makanan anjing';
   const dbExpTampil = () => { $('dbExpBox').hidden = !adaExp($('dbKategori').value); };
@@ -828,17 +826,40 @@ if (typeof document !== 'undefined') {
     formatUang($('dbHarga'));
     [['dbIsi', 'isi'], ['dbP', 'p'], ['dbL', 'l'], ['dbT', 't']].forEach(([id, k]) => $(id).value = angkaIn(x[k]));
     $('dbBerat').value = angkaIn(kgKeGram(x.berat));
+    dbFotoIsi = fotoOk(x.foto) ? x.foto : ''; $('dbFoto').value = ''; dbFotoTampil();
     $('dbJudul').textContent = dbEdit ? 'Edit produk' : 'Tambah produk';
     $('btnDbSimpan').textContent = dbEdit ? 'Simpan perubahan' : 'Simpan produk';
-    $('btnDbBatal').hidden = !dbEdit;
+    $('btnDbBatal').hidden = !(dbEdit || dbPopup);
+    $('btnDbBatal').textContent = dbPopup ? 'Batal' : 'Batal edit';
     $('dbPesan').textContent = '';
+  }
+
+  // Form produk yang sama dibuka sebagai popup (Edit, atau + Tambah produk dari card Daftar produk)
+  function dbBukaPopup(x) {
+    if (dbDialog) return;
+    const sec = $('dbJudul').closest('section');
+    dbPopup = true;
+    dbIsiForm(x || {});
+    dbSlot = document.createElement('div'); dbSlot.hidden = true;
+    sec.before(dbSlot);
+    dbDialog = document.createElement('dialog');
+    dbDialog.className = 'form-pop';
+    dbDialog.append(sec);
+    dbDialog.addEventListener('close', () => {
+      dbSlot.replaceWith(sec);
+      dbDialog.remove(); dbDialog = null; dbPopup = false;
+      dbIsiForm();
+    });
+    document.body.append(dbDialog);
+    dbDialog.showModal();
+    $('dbNama').focus();
   }
 
   function dbSimpan() {
     const rec = {
       nama: $('dbNama').value.trim(), varian: $('dbVarian').value.trim(), warna: $('dbWarna').value.trim() || 'Random', kategori: $('dbKategori').value, exp: adaExp($('dbKategori').value) ? $('dbExp').value : '', supplier: $('dbSupplier').value.trim(), mata: $('dbMata').value,
       harga: angka($('dbHarga').value), isi: angka($('dbIsi').value), berat: gramKeKg(angka($('dbBerat').value)),
-      p: angka($('dbP').value), l: angka($('dbL').value), t: angka($('dbT').value)
+      p: angka($('dbP').value), l: angka($('dbL').value), t: angka($('dbT').value), foto: dbFotoIsi
     };
     const sku = $('dbSku').value.trim() || (dbEdit && db.find(x => x.id === dbEdit)?.sku) || dbSkuBaru(rec.nama, rec.varian, rec.warna);
     const salah = !rec.nama ? 'Isi nama produk.'
@@ -850,7 +871,8 @@ if (typeof document !== 'undefined') {
     if (dbEdit) db = db.map(x => x.id === dbEdit ? { ...x, ...rec, sku } : x);
     else db.unshift({ id: idBaru(), sku, ...rec });
     if (!tulis(K_DB, db)) { $('dbPesan').textContent = 'Gagal menyimpan: penyimpanan browser penuh atau diblokir.'; return; }
-    dbIsiForm(); isiDbSel(); dbRender();
+    if (dbDialog) dbDialog.close(); else dbIsiForm(); // di popup: tutup, form dikembalikan ke card dan dikosongkan
+    isiDbSel(); dbRender();
     toast('Produk tersimpan.');
   }
 
@@ -900,7 +922,7 @@ if (typeof document !== 'undefined') {
     const daftar = db.filter(x => !q || `${x.sku} ${x.nama} ${x.kategori} ${x.supplier}`.toLowerCase().includes(q));
     $('dbJumlah').textContent = db.length ? (q ? `${daftar.length} / ${db.length}` : String(db.length)) : '';
     $('dbBody').innerHTML = daftar.length ? daftar.map(x => `<tr>
-      <td class="kiri"><button type="button" class="sku-salin" data-sku="${esc(x.sku)}" title="Klik untuk menyalin">${esc(x.sku)} ⧉</button></td><td class="kiri">${kodeSku(x.sku)}</td><td class="kiri">${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))}</td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${adaExp(x.kategori) && x.exp ? `${tglTampil(x.exp)}${expLewat(x.exp) ? ' <span class="tag">Kedaluwarsa</span>' : ''}` : '–'}</td><td class="kiri">${esc(x.supplier || '–')}</td>
+      <td class="kiri"><button type="button" class="sku-salin" data-sku="${esc(x.sku)}" title="Klik untuk menyalin">${esc(x.sku)} ⧉</button></td><td class="kiri">${kodeSku(x.sku)}</td><td class="kiri"><div class="db-nama"><span class="db-foto"${fotoOk(x.foto) ? ` style="background-image:url(${esc(x.foto)})"` : ''}>${fotoOk(x.foto) ? '' : '🐶'}</span><span>${esc([x.nama, x.varian, x.warna].filter(Boolean).join(' · '))}</span></div></td><td class="kiri">${esc(x.kategori)}</td><td class="kiri">${adaExp(x.kategori) && x.exp ? `${tglTampil(x.exp)}${expLewat(x.exp) ? ' <span class="tag">Kedaluwarsa</span>' : ''}` : '–'}</td><td class="kiri">${esc(x.supplier || '–')}</td>
       <td class="kanan">${x.harga > 0 ? uangMata(x.harga, x.mata) : '–'}</td>
       <td class="kanan">${x.isi > 0 ? num(x.isi) : '–'}</td>
       <td class="kanan">${x.p > 0 && x.l > 0 && x.t > 0 ? `${num(x.p, 2)} × ${num(x.l, 2)} × ${num(x.t, 2)}` : '–'}</td>
@@ -931,7 +953,21 @@ if (typeof document !== 'undefined') {
     if (!sku) return '–';
     if (!kodeCache.has(sku)) kodeCache.set(sku, { bc: svgBarcode(sku), qr: svgQr(sku) });
     const k = kodeCache.get(sku);
-    return `<div class="kode"><span class="kode-bc" role="img" aria-label="Barcode ${esc(sku)}">${k.bc}</span><span class="kode-qr" role="img" aria-label="QR ${esc(sku)}">${k.qr}</span></div>`;
+    return `<div class="kode"><span class="kode-bc" data-sku="${esc(sku)}" role="img" aria-label="Barcode ${esc(sku)}">${k.bc}</span><span class="kode-qr" data-sku="${esc(sku)}" role="img" aria-label="QR ${esc(sku)}">${k.qr}</span></div>`;
+  }
+  // klik Barcode / QR di tabel: tampil besar beserta SKU
+  function bukaKode(sku, jenis) {
+    kodeSku(sku);
+    const k = kodeCache.get(sku), x = db.find(d => d.sku === sku);
+    if (!k) return;
+    const d = document.createElement('dialog');
+    d.className = 'pop lebar kode-pop';
+    d.innerHTML = `<h2>${jenis === 'qr' ? 'QR Code' : 'Barcode'}</h2><div class="kode-besar ${jenis}">${jenis === 'qr' ? k.qr : k.bc}</div>
+      <p class="kode-sku">${esc(sku)}</p>${x ? `<small>${esc([x.nama, x.varian, x.warna && x.warna !== 'Random' ? x.warna : ''].filter(Boolean).join(' · '))}</small>` : ''}
+      <div class="pop-aksi"><button class="btn btn-primary">Tutup</button></div>`;
+    d.addEventListener('click', e => { if (e.target.closest('button') || e.target === d) d.close(); });
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d); d.showModal();
   }
   function cetakLabel(daftar) {
     const ada = daftar.filter(x => x.sku);
@@ -1109,16 +1145,34 @@ if (typeof document !== 'undefined') {
   $('dbKategori').addEventListener('change', dbExpTampil);
   $('btnDbKat').addEventListener('click', () => kategoriBaru($('dbKategori')));
   $('btnDbSimpan').addEventListener('click', dbSimpan);
-  $('btnDbBatal').addEventListener('click', () => dbIsiForm());
+  // foto dipotong persegi dan dikecilkan supaya data tetap ringan (ikut tersinkron ke cloud)
+  $('dbFoto').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const img = await createImageBitmap(f), sisi = Math.min(img.width, img.height);
+      const c = Object.assign(document.createElement('canvas'), { width: 240, height: 240 }), g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 240, 240);
+      g.drawImage(img, (img.width - sisi) / 2, (img.height - sisi) / 2, sisi, sisi, 0, 0, 240, 240);
+      dbFotoIsi = c.toDataURL('image/jpeg', 0.7);
+      $('dbPesan').textContent = '';
+    } catch (err) { $('dbPesan').textContent = 'Foto tidak terbaca. Pakai file JPG atau PNG.'; }
+    dbFotoTampil();
+  });
+  $('btnDbFotoHapus').addEventListener('click', () => { dbFotoIsi = ''; $('dbFoto').value = ''; dbFotoTampil(); });
+  $('btnDbBatal').addEventListener('click', () => { if (dbDialog) dbDialog.close(); else dbIsiForm(); });
+  $('btnDbTambah').addEventListener('click', () => dbBukaPopup());
   $('btnDariDb').addEventListener('click', () => { if ($('dbPilih').value) dbKeKalkulator($('dbPilih').value); else toast('Pilih produk dulu.'); });
   $('dbBody').addEventListener('click', async e => {
+    const kd = e.target.closest('.kode-bc, .kode-qr');
+    if (kd?.dataset.sku) return bukaKode(kd.dataset.sku, kd.classList.contains('kode-qr') ? 'qr' : 'bc');
     const b = e.target.closest('button[data-aksi]');
     if (!b) return;
     const x = db.find(d => String(d.id) === b.dataset.id);
     if (!x) return;
     if (b.dataset.aksi === 'db-calc') dbKeKalkulator(x.id);
     else if (b.dataset.aksi === 'db-label') cetakLabel([x]);
-    else if (b.dataset.aksi === 'db-edit') { dbIsiForm(x); window.scrollTo(0, 0); }
+    else if (b.dataset.aksi === 'db-edit') dbBukaPopup(x);
     else if (b.dataset.aksi === 'db-hapus' && await popTanya(`Hapus "${x.nama}" dari Database Produk?`)) {
       db = db.filter(d => d !== x);
       tulis(K_DB, db);

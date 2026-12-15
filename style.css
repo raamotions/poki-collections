@@ -450,3 +450,21 @@ a.btn{text-decoration:none}
 .cair-box{border:2px dashed #ffd2a8;border-radius:18px;padding:10px 12px;margin-top:12px}
 .cair-baris{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
 .cair-baris small{display:block;color:var(--muted)}
+
+.form-pop{width:min(680px,96vw);max-height:92vh;overflow-y:auto;padding:0;border:0;border-radius:28px;box-shadow:0 20px 50px #3b1f0e40;color:var(--ink)}
+.form-pop::backdrop{background:#3b1f0e80;backdrop-filter:blur(3px)}
+.form-pop>.card{margin:0;box-shadow:none;border:0}
+#dbBody .kode-bc,#dbBody .kode-qr{cursor:zoom-in}
+.kode-pop{text-align:center}
+.kode-besar{background:#fff;border-radius:16px;padding:12px;margin:12px auto}
+.kode-besar.bc{width:100%;height:150px;box-sizing:border-box}.kode-besar.bc svg{width:100%;height:100%;display:block}
+.kode-besar.qr{width:min(280px,72vw);box-sizing:border-box}.kode-besar.qr svg{width:100%;height:auto;display:block}
+.kode-pop .kode-sku{font-size:1.15rem;font-weight:800;letter-spacing:.5px;margin:6px 0 2px;overflow-wrap:anywhere}
+.kode-pop small{display:block;color:var(--muted);margin-bottom:12px}
+
+.foto-row{display:flex;gap:12px;align-items:center}
+.foto-prev,.db-foto{display:flex;align-items:center;justify-content:center;background:var(--peach) center/cover no-repeat;border-radius:16px;flex:none}
+.foto-prev{width:84px;height:84px;font-size:2.6rem}
+.foto-aksi{display:flex;flex-direction:column;gap:8px;min-width:0}
+.db-nama{display:flex;align-items:center;gap:8px}
+.db-foto{width:44px;height:44px;font-size:1.5rem;border-radius:12px}
