@@ -38,15 +38,18 @@
       const warna = h.status ? 'biru' : r ? (cepat ? 'kuning' : 'hijau') : s && tgl < hariIni() ? 'merah' : '';
       hari[tgl] = { per, lama, warna, status: h.status || '', lembur: !!h.lembur, hadir: !!r };
     }
-    return { baris, target, kerja, total, lembur, hari };
+    let cuti = 0, sakit = 0, alpa = 0; // keterangan bulan ini (Alpha = status Alpa atau hari kerja lewat tanpa absen dan tanpa keterangan)
+    for (const x of Object.values(hari)) { if (x.status === 'Cuti') cuti++; else if (x.status === 'Sakit') sakit++; else if (x.status === 'Alpa' || (!x.status && x.warna === 'merah')) alpa++; }
+    return { baris, target, kerja, total, lembur, hari, cuti, sakit, alpa };
   }
   const gajiDidapat = k => k.pr.tipe === 'freelance' ? k.gaji * k.kerja / 60 : k.target ? k.gaji * k.kerja / k.target : 0; // gaji pokok + lembur sesuai jam kerja
   const daftarBonus = b => b?.item || (b?.nominal ? [b] : []);
   const jumlah = l => l.reduce((n, x) => n + x.nominal, 0);
+  const tglPendek = t => new Date(t + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
   const bulanSurat = s => s.bulan || new Date(s.dibuat).toLocaleDateString('en-CA').slice(0, 7);
   /* Rumus gaji (dipakai profil karyawan, slip, dan daftar Owner):
-       Gaji total  = gaji pokok penuh + semua bonus
-       Gaji didapat = gaji pokok sesuai kehadiran + upah lembur + semua bonus - kasbon (yang belum ditolak) */
+       Gaji total  = gaji pokok penuh + semua bonus - gaji yang sudah dicairkan
+       Gaji didapat = gaji pokok sesuai kehadiran + upah lembur + semua bonus - kasbon (yang belum ditolak) - gaji yang sudah dicairkan */
   function hitungGaji(k) {
     const fl = k.pr.tipe === 'freelance';
     k.pokokPenuh = fl ? k.gaji * k.kerja / 60 : k.gaji;
@@ -55,8 +58,9 @@
     k.potongan = fl ? 0 : Math.max(0, k.gaji - k.pokokReg);
     k.totalBonus = jumlah(k.bonus);
     k.totalKasbon = jumlah(k.kasbon);
-    k.gajiTotal = k.pokokPenuh + k.totalBonus;
-    k.terima = k.pokokReg + k.upahLembur + k.totalBonus - k.totalKasbon;
+    k.totalCair = jumlah(k.cair);
+    k.gajiTotal = k.pokokPenuh + k.totalBonus - k.totalCair;
+    k.terima = k.pokokReg + k.upahLembur + k.totalBonus - k.totalKasbon - k.totalCair;
   }
   function kalender(isi) {
     const [y, m] = bulan.split('-').map(Number);
@@ -64,13 +68,15 @@
   }
   const petaBulan = async path => Object.fromEntries((await db().collection(path).where('tgl', '>=', `${bulan}-01`).where('tgl', '<=', `${bulan}-31`).get()).docs.map(d => [d.id, d.data({ serverTimestamps: 'estimate' })]));
   async function ambil(id, orang) {
-    const [g, bn, p, a, h, sr, st] = await Promise.all([db().doc(`gaji/${id}`).get(), db().doc(`bonus/${id}`).get(), db().doc(`jadwal/${id}`).get(),
+    const [g, bn, p, a, h, sr, st, pc] = await Promise.all([db().doc(`gaji/${id}`).get(), db().doc(`bonus/${id}`).get(), db().doc(`jadwal/${id}`).get(),
       petaBulan(`absensi/${id}/hari`), petaBulan(`harian/${id}/hari`),
-      db().collection('surat').where('uid', '==', id).get().catch(() => ({ docs: [] })), db().doc(`stats/${id}`).get().catch(() => null)]);
-    const k = { ...orang, id, gaji: g.data()?.nominal || 0, bonus: daftarBonus(bn.data()?.['b' + bulan]), pr: { tipe: 'ikut', hari: [], masuk: '08:00', pulang: '17:00', ...p.data() } };
+      db().collection('surat').where('uid', '==', id).get().catch(() => ({ docs: [] })), db().doc(`stats/${id}`).get().catch(() => null), db().collection('pencairan').where('uid', '==', id).get().catch(() => ({ docs: [] }))]);
+    const k = { ...orang, id, gaji: g.data()?.nominal || 0, maxKasbon: g.data()?.maxKasbon || 0, bonus: daftarBonus(bn.data()?.['b' + bulan]), pr: { tipe: 'ikut', hari: [], masuk: '08:00', pulang: '17:00', ...p.data() } };
     Object.assign(k, hitung(a, h, k.pr));
     k.kasbon = sr.docs.map(d => ({ ...d.data(), id: d.id })).filter(x => x.jenis === 'Kasbon' && x.status !== 'Ditolak' && bulanSurat(x) === bulan)
       .sort((x, y) => x.dibuat.localeCompare(y.dibuat));
+    k.cair = pc.docs.map(d => ({ ...d.data(), id: d.id })).filter(x => (x.bulan || String(x.dibuat).slice(0, 7)) === bulan)
+      .sort((x, y) => x.dibuat.localeCompare(y.dibuat)); // gaji yang sudah dicairkan pada periode ini
     k.scan = st?.data?.() || {};
     hitungGaji(k);
     return k;
@@ -88,21 +94,24 @@
     const fl = k.pr.tipe === 'freelance', periode = new Date(bulan + '-01T00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
     const pokok = fl ? baris_('Upah per jam × jam kerja', k.pokokPenuh, 'tambah', `${rp(k.gaji)}/jam × ${jm(k.kerja)}`) : baris_('Gaji pokok', k.gaji, 'tambah', 'Gaji tetap per bulan');
     const bonus = k.bonus.map(x => baris_(`Bonus ${esc(x.ket)}`, x.nominal, 'tambah')).join('');
+    const cair = k.cair.map(x => baris_('Gaji dicairkan', x.nominal, 'kurang', `Gaji ${tglPendek(x.dari)} s.d. ${tglPendek(x.sampai)}`)).join('');
     let isi;
     if (jenis === 'total') {
-      isi = `<p class="hint">Sumber Gaji total ${periode}: gaji pokok ditambah semua bonus, <b>sebelum</b> dipotong kurang jam kerja atau kasbon.</p>
+      isi = `<p class="hint">Sumber Gaji total ${periode}: gaji pokok ditambah semua bonus, dikurangi gaji yang sudah dicairkan. <b>Belum</b> dipotong kurang jam kerja atau kasbon.</p>
         <h3 class="rg-judul">Sumber gaji</h3>${pokok}${bonus || '<p class="hint">Belum ada bonus bulan ini.</p>'}
+        ${cair ? `<h3 class="rg-judul">Pengurangan</h3>${cair}` : ''}
         <div class="rg-total"><span>Gaji total</span><b>${rp(k.gajiTotal)}</b></div>`;
     } else {
       isi = `<p class="hint">Gaji didapat ${periode}: dihitung dari kehadiran, lembur, bonus, lalu dikurangi kasbon.</p>
         <h3 class="rg-judul">Pertambahan</h3>${pokok}
         ${k.upahLembur > 0 ? baris_('Upah lembur', k.upahLembur, 'tambah', `${jm(k.lembur)} di atas jam kerja`) : ''}${bonus}
         <h3 class="rg-judul">Pengurangan</h3>
+        ${cair}
         ${k.potongan > 0 ? baris_('Kurang jam kerja', k.potongan, 'kurang', `Kerja ${jm(k.kerja - k.lembur)} dari target ${jm(k.target)}`) : ''}
         ${k.kasbon.map(x => baris_(`Kasbon ${new Date(x.dibuat).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}${x.status === 'Menunggu' ? ' (menunggu)' : ''}`, x.nominal, 'kurang', x.ket ? esc(x.ket) : '')).join('')}
-        ${k.potongan > 0 || k.kasbon.length ? '' : '<p class="hint">Belum ada pengurangan bulan ini.</p>'}
+        ${k.potongan > 0 || k.kasbon.length || k.cair.length ? '' : '<p class="hint">Belum ada pengurangan bulan ini.</p>'}
         <div class="rg-total"><span>Gaji didapat</span><b>${rp(k.terima)}</b></div>
-        <p class="hint">Cuti dan sakit tetap dihitung. Kasbon yang ditolak Owner tidak dipotong.</p>`;
+        <p class="hint">Cuti dan sakit tetap dihitung. Kasbon yang ditolak Owner tidak dipotong. Gaji yang sudah dicairkan ikut mengurangi.</p>`;
     }
     const d = document.createElement('dialog');
     d.className = 'pop lebar';
@@ -264,8 +273,16 @@
             <p class="hint">Akses menu</p><div class="pilihan">${Object.entries(MENU).map(([v, l]) => cek('kMenu', v, l, !k.menu || k.menu.includes(v))).join('')}</div>
             <label>PIN fingerprint (nomor ID di mesin) <input class="kPin" inputmode="numeric" value="${esc(pinData.find(p => p.uid === k.id)?.pin || '')}"></label>
             <label>Gaji per bulan (Freelance: upah per jam) <input class="kGaji rp-input" inputmode="numeric" placeholder="Rp 0" value="${window.pokiRpTeks(k.gaji)}"></label>
+            <label>Maksimal kasbon (total per bulan, kosongkan = tanpa batas) <input class="kMaxKasbon rp-input" inputmode="numeric" placeholder="Rp 0" value="${window.pokiRpTeks(k.maxKasbon)}"></label>
+            <p class="hint">Kasbon bulan ini ${rp(k.totalKasbon)}${k.maxKasbon ? `, sisa batas ${rp(Math.max(0, k.maxKasbon - k.totalKasbon))}` : ''}. Karyawan tidak bisa mengajukan kasbon di atas batas ini. Tekan Simpan untuk menyimpan.</p>
             <p class="hint">Bonus periode ini</p><div class="bonus-daftar">${k.bonus.map(barisBonus).join('')}</div>
             <button type="button" class="btn btn-ghost btn-small" data-aksi="tambahBonus">+ Tambah bonus</button>
+            <div class="cair-box"><p class="hint"><b>Cairkan gaji</b></p>
+              <label>Nominal yang dicairkan <input class="cNominal rp-input" inputmode="numeric" placeholder="Rp 0"></label>
+              <div class="grid"><label>Gaji dari tanggal <input type="date" class="cDari"></label><label>Sampai tanggal <input type="date" class="cSampai"></label></div>
+              <button type="button" class="btn btn-primary btn-block" data-aksi="cairkan">Cairkan</button>
+              <p class="hint">Langsung mengurangi Gaji total dan Gaji didapat karyawan, dan muncul notifikasi di akunnya.</p>
+              ${k.cair.length ? `<p class="hint">Sudah dicairkan periode ini</p>${k.cair.map(x => `<div class="cair-baris"><span>${esc(tglPendek(x.dari))} s.d. ${esc(tglPendek(x.sampai))}<small>${rp(x.nominal)}</small></span><button type="button" class="btn btn-danger btn-small" data-aksi="batalCair" data-cair="${esc(x.id)}">Batalkan</button></div>`).join('')}` : ''}</div>
             <div class="actions"><button class="btn btn-primary" data-aksi="simpan">Simpan</button><button class="btn btn-ghost" data-aksi="slip">Unduh slip</button>
               <button class="btn btn-danger" data-aksi="akses">${k.aktif === false ? 'Pulihkan akses' : 'Cabut akses'}</button></div>
             <button type="button" class="btn btn-danger btn-block hapus-karyawan" data-aksi="hapusKaryawan">Hapus karyawan ini</button>
@@ -291,7 +308,7 @@
       const nilai = s => [...el.querySelectorAll(s + ':checked')].map(x => x.value);
       if (aksi === 'tambahBonus') return el.querySelector('.bonus-daftar').insertAdjacentHTML('beforeend', barisBonus());
       if (aksi === 'hapusBonus') return b.parentElement.remove();
-      if (['absenEdit', 'absenHapus', 'absenTambah', 'hapusKaryawan'].includes(aksi)) return aksiData(aksi, b, k, ulang);
+      if (['absenEdit', 'absenHapus', 'absenTambah', 'hapusKaryawan', 'cairkan', 'batalCair'].includes(aksi)) return aksiData(aksi, b, k, ulang);
       b.disabled = true;
       try {
         if (aksi === 'slip') await slip([k]);
@@ -319,7 +336,7 @@
               if (lama) batch.delete(db().doc(`fingerPin/${lama}`));
               if (pin) batch.set(db().doc(`fingerPin/${pin}`), { uid: k.id, nama });
             }
-            batch.set(db().doc(`gaji/${k.id}`), { nominal: angka(el.querySelector('.kGaji').value) });
+            batch.set(db().doc(`gaji/${k.id}`), { nominal: angka(el.querySelector('.kGaji').value), maxKasbon: angka(el.querySelector('.kMaxKasbon').value) });
             const item = [...el.querySelectorAll('.bonus-baris')].map(x => ({ ket: x.querySelector('.kKet').value.trim() || 'Bonus', nominal: angka(x.querySelector('.kBonus').value) })).filter(x => x.nominal);
             batch.set(db().doc(`bonus/${k.id}`), { ['b' + bulan]: { item } }, { merge: true });
             const tipe = el.querySelector('.kTipe').value, own = el._sendiri; // saat Ikut jadwal toko, simpan jadwal sendiri yang lama (bukan nilai terkunci)
@@ -370,10 +387,22 @@
         if (!await window.poki.popTanya(`Hapus absensi ${k.nama} tanggal ${b.dataset.absen}?`)) { b.disabled = false; return; }
         await db().doc(`absensi/${k.id}/hari/${b.dataset.absen}`).delete();
         window.pokiCatat?.('hapus', 'Absensi', `${k.nama} ${b.dataset.absen}`);
+      } else if (aksi === 'cairkan') {
+        const el = b.closest('.kary'), nominal = angka(el.querySelector('.cNominal').value), dari = el.querySelector('.cDari').value, sampai = el.querySelector('.cSampai').value;
+        if (!(nominal > 0)) { b.disabled = false; return window.poki.toast('Isi nominal gaji yang dicairkan.'); }
+        if (!dari || !sampai || sampai < dari) { b.disabled = false; return window.poki.toast('Periksa tanggal gaji (dari sampai tanggal).'); }
+        if (!await window.poki.popTanya(`Cairkan gaji ${k.nama} sebesar ${rp(nominal)} (${tglPendek(dari)} s.d. ${tglPendek(sampai)})?`)) { b.disabled = false; return; }
+        await db().collection('pencairan').add({ uid: k.id, nama: k.nama, nominal, dari, sampai, dibuat: new Date().toISOString(), bulan: hariIni().slice(0, 7) });
+        window.pokiCatat?.('tambah', 'Pencairan gaji', `${k.nama} ${rp(nominal)} (gaji ${dari} s.d. ${sampai})`);
+      } else if (aksi === 'batalCair') {
+        const c = k.cair.find(x => x.id === b.dataset.cair);
+        if (!c || !await window.poki.popTanya(`Batalkan pencairan gaji ${k.nama} sebesar ${rp(c.nominal)}? Gaji karyawan kembali bertambah.`)) { b.disabled = false; return; }
+        await db().doc(`pencairan/${c.id}`).delete();
+        window.pokiCatat?.('hapus', 'Pencairan gaji', `${k.nama} ${rp(c.nominal)} (gaji ${c.dari} s.d. ${c.sampai})`);
       } else {
         if (!await window.poki.popTanya(`Hapus karyawan ${k.nama} beserta absensi, gaji, bonus, dan suratnya? Tidak bisa dibatalkan.`)) { b.disabled = false; return; }
         const ref = [], ambilSemua = async q => (await q.get()).forEach(d => ref.push(d.ref));
-        await Promise.all([ambilSemua(db().collection(`absensi/${k.id}/hari`)), ambilSemua(db().collection(`harian/${k.id}/hari`)), ambilSemua(db().collection(`pakai/${k.id}/hari`)), ambilSemua(db().collection('surat').where('uid', '==', k.id))]);
+        await Promise.all([ambilSemua(db().collection(`absensi/${k.id}/hari`)), ambilSemua(db().collection(`harian/${k.id}/hari`)), ambilSemua(db().collection(`pakai/${k.id}/hari`)), ambilSemua(db().collection('surat').where('uid', '==', k.id)), ambilSemua(db().collection('pencairan').where('uid', '==', k.id))]);
         const pin = pinData.find(p => p.uid === k.id)?.pin;
         ref.push(...['gaji', 'bonus', 'jadwal', 'stats', 'presence'].map(c => db().doc(`${c}/${k.id}`)), ...(pin ? [db().doc(`fingerPin/${pin}`)] : []));
         for (let i = 0; i < ref.length; i += 400) { const x = db().batch(); ref.slice(i, i + 400).forEach(r => x.delete(r)); await x.commit(); }
@@ -404,6 +433,7 @@
       p.line(12, t - 4, 136, t - 4); t += 3;
       baris(k.pr.tipe === 'freelance' ? 'Upah per jam' : 'Gaji pokok', rp(k.gaji)); baris('Gaji pokok didapat', rp(gajiDidapat(k))); k.bonus.forEach(x => baris(`Bonus ${x.ket}`.slice(0, 40), rp(x.nominal)));
       k.kasbon.forEach(x => baris(`Kasbon ${new Date(x.dibuat).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}`, '-' + rp(x.nominal)));
+      k.cair.forEach(x => baris(`Gaji dicairkan ${new Date(x.dibuat).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}`, '-' + rp(x.nominal)));
       p.setFontSize(13); p.setFont(undefined, 'bold'); t += 3; baris('Diterima', rp(k.terima));
       window.pokiCatat?.('unduh', 'Slip gaji', `${k.nama} ${periode}`);
       p.save(`Slip Gaji-${k.nama}-${k.role}-${m}-${y}.pdf`.replace(/[\\/:*?"<>|]/g, ''));

@@ -16,13 +16,17 @@
   const urut = q => q.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => b.dibuat.localeCompare(a.dibuat));
 
   window.pokiAjukan = async (wadah, orang, gaji) => {
-    const [o, q] = await Promise.all([db().collection('owners').get(), db().collection('surat').where('uid', '==', orang.uid).get()]);
+    const [o, q, gj] = await Promise.all([db().collection('owners').get(), db().collection('surat').where('uid', '==', orang.uid).get(), db().doc(`gaji/${orang.uid}`).get().catch(() => null)]);
     bukti = '';
     const owners = o.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.role !== 'Developer' && x.nama !== 'DEVELOPER'), adaWa = owners.some(x => x.wa);
+    const bln = new Date().toLocaleDateString('en-CA').slice(0, 7), maks = gj?.data?.()?.maxKasbon || 0; // batas total kasbon per bulan (0 = tanpa batas)
+    const terpakai = q.docs.map(d => d.data()).filter(x => x.jenis === 'Kasbon' && x.status !== 'Ditolak' && (x.bulan || String(x.dibuat).slice(0, 7)) === bln).reduce((n, x) => n + (x.nominal || 0), 0);
+    const sisaBatas = maks ? Math.max(0, maks - terpakai) : Infinity;
     const sisa = gaji ? gaji.terima : null; // Gaji Didapat saat ini (sudah dikurangi kasbon sebelumnya)
     wadah.innerHTML = `<section class="card"><h2>Kasbon</h2>
       <form class="kasbon">
         ${sisa == null ? '' : `<p class="hint">Gaji didapat bulan ini: <b>${rp(sisa)}</b>. Kasbon langsung dipotong dari Gaji Didapat.</p>`}
+        ${maks ? `<p class="hint">Batas kasbon bulan ini <b>${rp(maks)}</b>, sisa yang bisa diajukan <b>${rp(sisaBatas)}</b>.</p>` : ''}
         <label>Berapa rupiah kasbonnya? <input name="nominal" inputmode="numeric" autocomplete="off" placeholder="Rp 0" required></label>
         <p class="hint kasbon-info" aria-live="polite"></p>
         <label>Alasan kasbon (opsional) <textarea name="ket" maxlength="300" placeholder="mis. keperluan keluarga"></textarea></label>
@@ -64,6 +68,7 @@
         e.preventDefault();
         const nominal = nilai(), ket = kf.elements.ket.value.trim(), ow = owners.find(x => x.id === kf.elements.ke.value);
         if (!(nominal > 0)) return window.poki.toast('Isi nominal kasbon.');
+        if (maks && nominal > sisaBatas) return window.poki.toast(`Melebihi batas kasbon (${rp(maks)}). Sisa yang bisa diajukan ${rp(sisaBatas)}.`);
         const url = !ow?.wa ? '' : `https://wa.me/${ow.wa}?text=${encodeURIComponent(`Kak, ${orang.nama} ingin mengajukan Kasbon sebesar ${rp(nominal)}${ket ? `, alasan: ${ket}` : ''}. Terimakasih 🙏🏻`)}`;
         const tombol = kf.querySelector('.actions button'); tombol.disabled = true;
         const w = url ? window.open('', '_blank') : null; // dibuka sekarang (saat diketuk) supaya tidak diblokir browser; diarahkan ke WhatsApp setelah tersimpan

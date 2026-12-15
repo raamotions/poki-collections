@@ -28,7 +28,9 @@ Sekarang `sinkron.js` menyalin data itu ke koleksi `bisnis`:
 - **Riwayat** (menu hanya untuk Owner & Developer): mencatat hapus, edit, unduh, cetak oleh karyawan dan Owner. Aktivitas Developer tidak dicatat. Menghapus riwayat meminta kode 4 digit, diperiksa Firestore Rules (ubah kode di `firestore.rules`, bagian `kodeRiwayat`). Data baru (mis. tiap resi scan) tidak dicatat; ubah `CATAT_TAMBAH` di `riwayat.js` bila ingin ikut dicatat.
 
 - **Aktivitas web karyawan** (Profil Owner/Developer): bulatan hijau = sedang membuka web, merah = tidak, plus waktu terakhir dibuka dan grafik batang menit aktif per jam (langsung). Dicatat `aktif.js` tiap menit selama tab terlihat, hanya untuk Admin/Packing/Gudang. Perlu Publish `firestore.rules` terbaru (koleksi `presence` dan `pakai`).
-- Kasbon boleh melebihi Gaji Didapat; hasilnya tampil minus.
+- Kasbon boleh melebihi Gaji Didapat; hasilnya tampil minus, kecuali Owner mengisi **Maksimal kasbon** di card karyawan (Kelola). Batas ini berlaku untuk total kasbon per bulan (belum ditolak); karyawan yang melebihinya ditolak saat mengajukan. 0/kosong = tanpa batas.
+- **Cairkan gaji** (Owner & Developer, Kelola per karyawan): isi nominal, tanggal gaji dari sampai tanggal, klik Cairkan. Gaji total dan Gaji didapat karyawan langsung berkurang (dihitung pada bulan tanggal pencairan), dan karyawan mendapat notifikasi "Gaji dicairkan" berisi periode dan nominal. Pencairan yang keliru bisa **Batalkan**. Perlu Publish `firestore.rules` terbaru (koleksi `pencairan`, batas `maxKasbon`).
+- Kartu **Bonus bulan ini** di akun karyawan diganti **Cuti / Sakit / Alpha (hari)**. Alpha = status Alpa dari Owner + hari kerja yang sudah lewat tanpa absen dan tanpa keterangan.
 
 ## Menu
 Di PC, menu berada di bar atas. Di HP, sidebar kanan dibuka lewat tombol **Menu** di header.

@@ -446,3 +446,7 @@ a.btn{text-decoration:none}
 .gf-bar span.kini{background:var(--green)}
 .gf-sumbu{display:flex;justify-content:space-between;font-size:.66rem;color:var(--muted);padding:2px 4px 0}
 .grafik small{display:block;margin-top:2px;color:var(--muted)}
+
+.cair-box{border:2px dashed #ffd2a8;border-radius:18px;padding:10px 12px;margin-top:12px}
+.cair-baris{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.cair-baris small{display:block;color:var(--muted)}

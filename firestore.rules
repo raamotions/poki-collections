@@ -12,6 +12,14 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if request.auth != null && bos();
     }
+    function batasKasbon(uid) {
+      return exists(/databases/$(database)/documents/gaji/$(uid)) ? get(/databases/$(database)/documents/gaji/$(uid)).data.get('maxKasbon', 0) : 0;
+    }
+    // Pencairan gaji: dibuat/dihapus Owner & Developer, dibaca karyawan yang bersangkutan
+    match /pencairan/{id} {
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || bos());
+      allow create, delete: if request.auth != null && bos();
+    }
     match /gaji/{uid} {
       allow read: if milik(uid);
       allow write: if request.auth != null && bos();
@@ -33,7 +41,10 @@ service cloud.firestore {
       allow write: if request.auth.uid == uid && bos();
     }
     match /surat/{id} {
-      allow create: if request.auth.uid == request.resource.data.uid && request.resource.data.status == 'Menunggu';
+      // Kasbon tidak boleh melebihi batas "maxKasbon" yang diisi Owner di dokumen gaji (kosong/0 = tanpa batas)
+      allow create: if request.auth.uid == request.resource.data.uid && request.resource.data.status == 'Menunggu'
+        && (request.resource.data.jenis != 'Kasbon' || batasKasbon(request.auth.uid) == 0
+            || request.resource.data.nominal <= batasKasbon(request.auth.uid));
       allow read: if request.auth != null && (resource.data.uid == request.auth.uid || bos());
       allow update: if request.auth != null && bos()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
